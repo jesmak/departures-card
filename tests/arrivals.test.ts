@@ -224,7 +224,7 @@ describe("arrivals and directions", () => {
         row.click();
         await element.updateComplete;
         expect(text(element.shadowRoot!.querySelector(".details"))).toBe(
-            "AY5 Oulu Tila Maassa, Matkatavarat myöhässä Aikataulu 11.35 Arvio 11.48 +13 min Alue 2A",
+            "AY5 Oulu Tila Maassa, Matkatavarat myöhässä Aikataulu 11.35 Arvio 11.48 +13 min Alue 2A Finavia",
         );
     });
 
@@ -297,7 +297,7 @@ describe("arrivals and directions", () => {
         const state = hass({ "sensor.lahtevat": departures, "sensor.saapuvat": arrivals });
         const root = (await card(state, { entities: ["sensor.lahtevat", "sensor.saapuvat"], combine: true, departures: 10 })).shadowRoot!;
         expect(root.querySelectorAll("section")).toHaveLength(1);
-        expect(text(root.querySelector(".heading"))).toBe("Esimerkkilä");
+        expect(text(root.querySelector(".head-open"))).toBe("Esimerkkilä");
         expect(text(root.querySelector(".next .badge")), "an arrival is the soonest").toBe("AY2");
         expect(text(root.querySelector(".next .platform"))).toBe("2A");
         expect([...root.querySelectorAll(".row .badge")].map(text)).toEqual(["AY1", "AY3", "AY4"]);
@@ -334,7 +334,7 @@ describe("arrivals and directions", () => {
         });
         state.states["sensor.pois"] = { entity_id: "sensor.pois", state: "unavailable", last_changed: "", attributes: {} };
         const root = (await card(state, { entities, combine: true })).shadowRoot!;
-        expect(text(root.querySelector(".heading"))).toBe(heading);
+        expect(text(root.querySelector(".head-open"))).toBe(heading);
         expect([...root.querySelectorAll(".message")].map(text).at(-1)).toBe(empty);
     });
 
@@ -343,7 +343,7 @@ describe("arrivals and directions", () => {
         state.states["sensor.pois"] = { entity_id: "sensor.pois", state: "unavailable", last_changed: "", attributes: {} };
         const shown = (await card(state, { entities: ["sensor.pois", "sensor.lahtevat"], combine: true })).shadowRoot!;
         expect(text(shown.querySelector(".message"))).toBe("sensor.pois ei ole juuri nyt saatavilla");
-        expect(shown.querySelector(".heading")?.getAttribute("title"), "the heading opens a sensor it shows").toBe("sensor.lahtevat");
+        expect(shown.querySelector(".head-open")?.getAttribute("title"), "the heading opens a sensor it shows").toBe("sensor.lahtevat");
         const none = (await card(state, { entities: ["sensor.pois", "sensor.puuttuu"], combine: true })).shadowRoot!;
         expect([...none.querySelectorAll(".message")].map(text)).toEqual([
             "sensor.pois ei ole juuri nyt saatavilla",
@@ -378,30 +378,9 @@ describe("arrivals and directions", () => {
         const root = (
             await card(state, { entities: ["sensor.lahtevat", "sensor.toinen", "sensor.lahtevat", "sensor.puuttuu"], combine: true })
         ).shadowRoot!;
-        expect(text(root.querySelector(".heading"))).toBe("Esimerkkilä, Toinen Lähtevät");
+        expect(text(root.querySelector(".head-open"))).toBe("Esimerkkilä, Toinen Lähtevät");
         expect(text(root.querySelector(".message"))).toBe("Entiteettiä sensor.puuttuu ei löydy");
         expect(root.querySelector(".next")).not.toBeNull();
-    });
-
-    it("is one section in size when its sensors are one list", () => {
-        const element = document.createElement("departures-card");
-        element.setConfig({ type: "custom:departures-card", entities: ["sensor.a", "sensor.b"], departures: 4 });
-        expect(element.getCardSize()).toBe(13);
-        element.setConfig({ type: "custom:departures-card", entities: ["sensor.a", "sensor.b"], departures: 4, combine: true });
-        expect(element.getCardSize()).toBe(7);
-        element.setConfig({ type: "custom:departures-card", entities: ["sensor.a", "sensor.a"], departures: 4, combine: true });
-        expect(element.getCardSize(), "one sensor twice is two sections, as drawn").toBe(13);
-    });
-
-    it.each([
-        [1, 4],
-        [10, 13],
-        [undefined, 7],
-        [null, 7],
-    ])("takes %j departures, a size of %s", (departures, size) => {
-        const element = document.createElement("departures-card");
-        element.setConfig({ type: "custom:departures-card", entities: ["sensor.a"], departures } as never);
-        expect(element.getCardSize()).toBe(size);
     });
 
     it.each([0, -1, 2.5, "3", "", true, Infinity, NaN])("refuses %j departures", (departures) => {

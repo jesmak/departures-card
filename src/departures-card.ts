@@ -2,15 +2,16 @@
  * A dashboard card for the next departures from stops, railway stations and airports, from any sensor that
  * writes the departures format (docs/departures-format.md).
  *
- * Each sensor is a section: its next departure large, with a countdown, and the ones after it as rows.
- * Sections sit side by side when the card is wide enough for two, and stack otherwise, or are one list by time.
+ * Each sensor is a stop: its next departure large, with a countdown, and the ones after it as rows. One stop, or all of
+ * them as one list by time, has its name as the card's title. Two stops or more are panels, side by side when the card
+ * is wide enough for two and one above the other otherwise.
  */
 import { LitElement, css, html, nothing } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 
-import { CARD_VERSION, DEFAULT_DEPARTURES, DEFAULT_SCROLL_INDICATOR, MODE_ICONS, TICK_MS } from "./const";
+import { CARD_VERSION, DEFAULT_DEPARTURES, MODE_ICONS, TICK_MS } from "./const";
 import {
     badgeColors,
     clock,
@@ -26,27 +27,27 @@ import {
     visibleDepartures,
 } from "./departures";
 import "./editor";
-import { ScrollFade, fadeStyles, scrollIndicator, validScrollIndicator } from "./fade";
+import { ScrollFade, fadeStyles } from "./fade";
 import type { HassEntity, HomeAssistant } from "./hass";
-import { gridMinRows, heightCardSize, heightStyle, validHeight } from "./height";
-import { drawnScale, fillLimit, filledHeight, filledStyle, heldSpare, spareRoom, validRowStep } from "./rows";
+import { cardSize, filledHeights, gridRows, heightStyle, removedOptions, rowsHeight, validHeight, validRows } from "./list-size";
+import { lookHeader, lookScroll, markBar } from "./look";
 import { browserLanguage, translate } from "./localize/localize";
-import type { Departure, DeparturesCardConfig, SectionConfig, ShownDeparture } from "./types";
-
-/** The gap under the title, to which the room a whole row leaves over is added. */
-const TITLE_GAP_PX = 4;
-
-/** The card's width from which two stops sit side by side, the container query's 586 px of content and 34 of padding and border. */
-const SIDE_BY_SIDE_PX = 620;
+import { LAYOUTS, NOTICE_MODES } from "./types";
+import type { Departure, DeparturesCardConfig, NoticeMode, SectionConfig, ShownDeparture } from "./types";
 
 /**
- * The narrowest a card of these columns gets in a sections view. A section beside others is at least 320 px, which
- * gives 12 columns 307 px with 8 px between them. A card wider than a section spans sections each that wide, with
- * gaps wider than a column's, so this is the least it gets there too.
+ * The least rows the card can be held to: its title and the next departure, at the narrowest its columns give, with the
+ * rest scrolling under them.
  */
-function narrowestWidth(columns: number): number {
-    return (columns * (307 + 8)) / 12 - 8;
-}
+const MIN_ROWS = 2;
+
+/** Under this width of card its padding is 12 px, as the look's. */
+const NARROW_PX = 400;
+
+/** Room for a measure read in fractions of a pixel, smaller than the 1/64 px a browser lays out in. */
+const SLACK_PX = 0.01;
+
+const px = (value: string) => parseFloat(value) || 0;
 
 /** Whether the browser has the Popover API, which a departure's popup needs. */
 function hasPopovers(): boolean {
@@ -66,6 +67,32 @@ const DIRECTION_ICONS: Record<string, { departing: string; arriving: string }> =
     plane: { departing: "mdi:airplane-takeoff", arriving: "mdi:airplane-landing" },
     train: DOORS,
 };
+
+/** The card's own options that 3.0.0 took away: full_texts for `layout`, show_notices for `notices`. */
+const OWN_REMOVED_OPTIONS = ["full_texts", "show_notices"];
+
+/** A stop as the card draws it: what heads it, the sensor its heading opens, its notices, and the rest. */
+interface Stop {
+    name: string;
+    subtitle: string;
+    entity: string;
+    notices: string[];
+    attribution?: string;
+    body: TemplateResult | TemplateResult[];
+}
+
+/** A stop's notices behind its button, for their popup. */
+interface NoticeSet {
+    name: string;
+    notices: string[];
+    attribution?: string;
+}
+
+/** A departure drawn, for its popup: the departure, and the attribution of the sensor it came from. */
+interface Shown {
+    departure: ShownDeparture;
+    attribution?: string;
+}
 
 console.info(
     `%c  DEPARTURES-CARD \n%c  ${CARD_VERSION}    `,
@@ -97,33 +124,30 @@ export class DeparturesCard extends LitElement {
     /** Set by the dashboard: "grid" in a sections view. */
     @property({ attribute: false }) public layout?: string;
     @state() private config?: DeparturesCardConfig;
-    /** On automatic rows in a sections view, the height that ends the card on a whole row (or half); 0 when it isn't set. */
-    @state() private filled = 0;
-    /**
-     * The room that height leaves over, or a held card's when it is less than a row, put under the title rather than
-     * under the attribution, or split above and below the stops without a title.
-     */
-    @state() private spare = 0;
+    /** Under 400 px of card, which gives it the look's narrower padding. */
+    @state() private narrow = false;
 
     /** The departure whose details are open in the popup, by its key. */
     @state() private open?: string;
 
     /** The departures drawn, by their keys, for the popup. */
-    private readonly shown = new Map<string, ShownDeparture>();
+    private readonly shown = new Map<string, Shown>();
+    /** The stops' notices behind their buttons, by their popups' keys. */
+    private readonly noticeSets = new Map<string, NoticeSet>();
     /** The departure whose popup the click under way has just closed, so the same click doesn't open it again. */
     private dismissed?: string;
     private readonly hideDetails = (): void => this.renderRoot.querySelector<HTMLElement>(".details")?.hidePopover();
     private ticker?: ReturnType<typeof setInterval>;
-    private readonly resizes = new ResizeObserver(() => this.alignBadgesSoon());
+    private readonly resizes = new ResizeObserver(() => this.measureSoon());
     private frame?: number;
 
     constructor() {
         super();
-        // Fades the edges of each stop's later departures while the card is held to a height, through the card's own lifecycle.
+        // Fades the edges of the stops where they scroll, through the card's own lifecycle.
         new ScrollFade(
             this,
-            () => (this.renderRoot.querySelector("ha-card.held") ? this.renderRoot.querySelectorAll<HTMLElement>("section > .rows") : []),
-            () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR),
+            () => this.renderRoot.querySelectorAll<HTMLElement>(".stops"),
+            () => (this.config?.hide_scrollbar === true ? "fade" : "both"),
         );
     }
 
@@ -143,18 +167,29 @@ export class DeparturesCard extends LitElement {
         if (!config || !Array.isArray(entities) || (entities.length > 0 && sectionsOf(entities).length === 0)) {
             throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
         }
+        if (config.title != null && typeof config.title !== "string") {
+            throw new Error(translate(browserLanguage(), "common.invalid_title"));
+        }
         // An empty `departures:` in YAML is null, the default as a missing one is.
         if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
             throw new Error(translate(browserLanguage(), "common.invalid_departures"));
         }
-        if (!validHeight(config)) {
-            throw new Error(translate(browserLanguage(), "common.invalid_height"));
+        // The card's own options gone in 3.0.0, for layout and notices, after the list cards' shared ones.
+        const removed = [...removedOptions(config), ...OWN_REMOVED_OPTIONS.filter((name) => name in config)];
+        if (removed.length > 0) {
+            throw new Error(translate(browserLanguage(), "common.removed_options").replace("{options}", removed.join(", ")));
         }
-        if (!validRowStep(config)) {
-            throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
+        if (config.layout != null && !LAYOUTS.includes(config.layout)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_layout"));
         }
-        if (!validScrollIndicator(config)) {
-            throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+        if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_notices"));
+        }
+        if (!validRows(config, MIN_ROWS)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_rows").replace("{min}", String(MIN_ROWS)));
+        }
+        if (!validHeight(config, MIN_ROWS)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
         }
         this.config = { ...config, entities };
     }
@@ -164,61 +199,43 @@ export class DeparturesCard extends LitElement {
         return !!this.config?.combine && new Set(sectionsOf(this.config.entities).map((section) => section.entity)).size > 1;
     }
 
+    /** Two stops or more, each in a panel of its own. */
+    private get panels(): boolean {
+        return !this.combines && sectionsOf(this.config?.entities).length > 1;
+    }
+
+    /** Behind a button only where a popup can show them, as without the Popover API the button could open nothing. */
+    private get noticeMode(): NoticeMode {
+        const mode = this.config?.notices ?? "shown";
+        return mode === "button" && !hasPopovers() ? "shown" : mode;
+    }
+
+    /**
+     * In a masonry view's units of 50 px. Held, the height it is held to; otherwise the title, and each stop's heading,
+     * next departure and later rows, with what a panel adds.
+     */
     public getCardSize(): number {
-        const rows = this.config?.departures ?? DEFAULT_DEPARTURES;
-        const entities = this.config ? sectionsOf(this.config.entities).map((section) => section.entity) : [];
-        const content = 1 + (2 + rows) * (!this.config || this.combines ? 1 : entities.length);
-        return heightCardSize(this.config ?? {}, content, this.minimumHeight());
+        if (!this.config) {
+            return 1;
+        }
+        if (heightStyle(this.config, this.layout) !== "") {
+            return cardSize(this.config);
+        }
+        const rows = this.config.departures ?? DEFAULT_DEPARTURES;
+        const stops = this.combines ? 1 : Math.max(1, sectionsOf(this.config.entities).length);
+        const two = this.config.layout === "two_lines";
+        const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 16 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
+        return Math.ceil((32 + 40 + stops * stop) / 50);
     }
 
     /**
      * In a sections view the card takes a whole section and is never narrower: a departure keeps to one line, and
-     * narrower than a section a flight's number, delay and gate leave its destination no room.
+     * narrower than a section a flight's number, delay and gate leave its destination no room. With no rows or height of
+     * its own it follows its content, which the layout tab calls automatic.
      */
     public getGridOptions(): Record<string, unknown> {
-        return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.minimumHeight(true)) };
-    }
-
-    /**
-     * Held to a height, the title, the attribution and every stop's heading, which a held card keeps to one line each,
-     * and every stop's next departure and first row after it still fit, each on its one line.
-     * In a sections view, columns that keep the card wide enough for two stops side by side even at their narrowest
-     * count the stops in pairs, otherwise they are one above the other. Notices, texts shown in full, the line about a
-     * sensor that can't be shown and a long line name wrapping on a card narrower than a section allows come with the
-     * data, so they aren't counted.
-     */
-    private minimumHeight(grid = this.layout === "grid"): number {
-        if (!this.config) {
-            return 0;
-        }
-        const borderAndPadding = 34;
-        const title = this.config.title ? 32 : 0;
-        const attribution = 27;
-        // The heading and the next departure.
-        const next = 74;
-        // The divider and the first row after it.
-        const row = (this.config.departures ?? DEFAULT_DEPARTURES) > 1 ? 49 : 0;
-        const stops = this.combines ? 1 : sectionsOf(this.config.entities).length;
-        if (stops === 0) {
-            return 0;
-        }
-        if (grid && narrowestWidth(this.columns()) >= SIDE_BY_SIDE_PX) {
-            // Side by side, a pair of stops is as tall as one, and a third goes under them with nothing between.
-            return borderAndPadding + title + attribution + Math.ceil(stops / 2) * (next + row);
-        }
-        const divider = 37;
-        return borderAndPadding + title + attribution + stops * (next + row) + (stops - 1) * divider;
-    }
-
-    /** The columns set in the layout tab, in either form Home Assistant has saved them, or a whole section. */
-    private columns(): number {
-        const config = this.config;
-        const columns = config?.grid_options
-            ? config.grid_options.columns
-            : typeof config?.layout_options?.grid_columns === "number"
-              ? config.layout_options.grid_columns * 3
-              : undefined;
-        return typeof columns === "number" ? columns : 12;
+        const rows = gridRows(this.config ?? {});
+        return { columns: 12, min_columns: 12, min_rows: MIN_ROWS, ...(rows === undefined ? {} : { rows }) };
     }
 
     /** The countdowns run on between the sensor's updates, so the card redraws itself while it is on the page. */
@@ -235,6 +252,10 @@ export class DeparturesCard extends LitElement {
         this.resizes.disconnect();
         cancelAnimationFrame(this.frame ?? 0);
         window.removeEventListener("scroll", this.hideDetails, true);
+        // Taken off the page, a showing popup is hidden without a toggle event, so back on it the first click would only
+        // close what is already closed.
+        this.open = undefined;
+        this.dismissed = undefined;
     }
 
     protected updated(): void {
@@ -246,147 +267,79 @@ export class DeparturesCard extends LitElement {
         if (card) {
             this.resizes.observe(card);
         }
-        // At once as well as with the badges, as the render has just written the rows' class attribute afresh.
-        this.markScrollers();
-        this.alignBadgesSoon();
+        this.measureSoon();
         // A departure that has left the list takes its popup with it.
-        if (this.open && !this.shown.has(this.open)) {
+        if (this.open && !this.shown.has(this.open) && !this.noticeSets.has(this.open)) {
             this.hideDetails();
         }
     }
 
     /**
-     * Held to a height, a stop whose later departures scroll gives them a gutter for the scrollbar and room beside it,
-     * and one whose departures fit gives up none. With texts shown in full a narrower row can be a taller one, so rows
-     * judged as they are drawn could keep scrolling only because they already did. Every stop is therefore judged at
-     * its whole width first, and only one that still scrolls is marked. A stop marked can make the next one scroll, as
-     * they share the card's height, so that repeats until no more do.
+     * Measured after every render and every change in the card's size, on the next frame and once however often it is
+     * asked. ha-card draws the slot the content sits in only after this card's update, and until then nothing in it has
+     * a size. A hidden card measures nothing, and measures again when it is shown, as its size changes.
      */
-    private markScrollers(): void {
-        const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
-        if (!card?.clientWidth) {
-            return;
-        }
-        const scrollers = card.classList.contains("held") ? [...card.querySelectorAll<HTMLElement>("section > .rows")] : [];
-        // Rows at their whole width may be shorter than drawn, which scrolls a list near its end back up.
-        const scrolled = scrollers.map((rows) => rows.scrollTop);
-        card.querySelectorAll(".rows.scrolls").forEach((rows) => rows.classList.remove("scrolls"));
-        for (;;) {
-            const scrolling = scrollers.filter((rows) => !rows.classList.contains("scrolls") && rows.scrollHeight > rows.clientHeight);
-            if (!scrolling.length) {
-                break;
-            }
-            scrolling.forEach((rows) => rows.classList.add("scrolls"));
-        }
-        scrollers.forEach((rows, index) => {
-            if (rows.scrollTop !== scrolled[index]) {
-                rows.scrollTop = scrolled[index];
-            }
-        });
-    }
-
-    /**
-     * A stop's later departures get badges as wide as its widest, so their destinations line up, as line names such as
-     * AY907 and SK9709 differ in width. Measured after every render and every change in the card's size, on the next
-     * frame and once however often it is asked. ha-card draws the slot the content sits in only after this card's
-     * update, and until then nothing in it has a size. Measured afresh each time, so the badges can also get narrower.
-     * A hidden card measures nothing and drops its widths, and measures again when it is shown, as its size changes.
-     */
-    private alignBadgesSoon(): void {
+    private measureSoon(): void {
         cancelAnimationFrame(this.frame ?? 0);
         this.frame = requestAnimationFrame(() => {
+            markBar(this, this.renderRoot.querySelector<HTMLElement>(".look-scroll"));
+            const width = this.renderRoot.querySelector<HTMLElement>("ha-card")?.offsetWidth ?? 0;
+            if (width > 0 && width < NARROW_PX !== this.narrow) {
+                this.narrow = !this.narrow;
+                return;
+            }
             this.alignBadges();
-            this.markScrollers();
-            this.keepNextDepartures();
             this.fillRows();
         });
     }
 
     /**
-     * On automatic rows in a sections view, the card takes the whole rows its content needs, or the half rows with
-     * `row_step: half`, so the cards under it stay on the rows, up to the limit of a card that grows up to one. The content is measured to the end of the card's last
-     * part, never by the card's own height, which is at least the rows already taken, and less the room already put under
-     * the title, or above the stops without one, as drawn. The room goes under the title, or without one its upper half
-     * goes above the stops, which are centred. A card held to a height that leaves less than a row over its content
-     * spreads that room the same way. Its stops' box grows to whatever height the card has, so its content ends at the
-     * last stop and the attribution under it instead.
+     * Following its content in a sections view, the card ends on a whole row, so the cards under it stay on the rows. The
+     * room that leaves is under the stops. Held, by rows or a height, it is that tall and its stops scroll.
      */
     private fillRows(): void {
         const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
-        const last = card?.querySelector<HTMLElement>(":scope > .attribution") ?? card?.querySelector<HTMLElement>(":scope > .sections");
-        const limit = fillLimit(this.config ?? {}, this.layout, this.minimumHeight());
-        const held = !limit && Boolean(heightStyle(this.config ?? {}, this.layout, this.minimumHeight()));
-        if (!card || !last || !card.clientWidth || (!limit && !held)) {
-            if (this.filled) this.filled = 0;
-            if (this.spare) this.spare = 0;
+        const stops = card?.querySelector<HTMLElement>(":scope > .stops");
+        if (!card) {
             return;
         }
+        if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "") {
+            card.style.minHeight = "";
+            return;
+        }
+        const box = card.getBoundingClientRect();
         const style = getComputedStyle(card);
-        const title = card.querySelector<HTMLElement>(":scope > .card-title");
-        const sections = card.querySelector<HTMLElement>(":scope > .sections");
-        const shown = title
-            ? (parseFloat(getComputedStyle(title).marginBottom) || 0) - TITLE_GAP_PX
-            : sections
-              ? parseFloat(getComputedStyle(sections).marginTop) || 0
-              : 0;
-        if (held) {
-            // To the last stop's end and the attribution under it, as the stops' box grows to the card's height unless
-            // the room is spread.
-            const scale = drawnScale(card);
-            const stop = sections?.querySelector<HTMLElement>(":scope > section:last-of-type") ?? sections;
-            const attribution = card.querySelector<HTMLElement>(":scope > .attribution");
-            const content =
-                ((stop?.getBoundingClientRect().bottom ?? 0) - card.getBoundingClientRect().top) / scale +
-                (attribution
-                    ? attribution.getBoundingClientRect().height / scale + (parseFloat(getComputedStyle(attribution).marginTop) || 0)
-                    : 0) +
-                (parseFloat(style.paddingBottom) || 0) +
-                (parseFloat(style.borderBottomWidth) || 0) -
-                Math.max(0, shown);
-            const spare = heldSpare(card.getBoundingClientRect().height / scale, content);
-            if (this.filled) this.filled = 0;
-            if (spare !== this.spare) this.spare = spare;
+        if (!stops) {
+            const end = card.lastElementChild?.getBoundingClientRect().bottom ?? box.top;
+            card.style.minHeight = `${filledHeights(end - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX, 0, 0).card}px`;
             return;
         }
-        // The drawn distance unscaled, as the padding and border added to it are the layout's.
-        const content =
-            (last.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / drawnScale(card) +
-            (parseFloat(style.paddingBottom) || 0) +
-            (parseFloat(style.borderBottomWidth) || 0) -
-            Math.max(0, shown);
-        const filled = filledHeight(content, this.config ?? {}, limit);
-        const spare = spareRoom(filled, content);
-        if (filled !== this.filled) this.filled = filled;
-        if (spare !== this.spare) this.spare = spare;
+        const listBox = stops.getBoundingClientRect();
+        // A scroll height is a whole number, so stops that show all of their content are measured by their box.
+        const tall = stops.scrollHeight > stops.clientHeight ? stops.scrollHeight : listBox.height;
+        const rest = listBox.top - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX;
+        card.style.minHeight = `${filledHeights(rest, tall, Infinity).card}px`;
     }
 
     /**
-     * Held to a height, the stops share it, but none is squeezed below its next departure and the first row after it,
-     * however much its notices take. That height comes with the data and the width, so it is measured with the badges.
+     * A stop's later departures get times and badges as wide as its widest, so their lines and destinations line up:
+     * a time with its day in front is wider than one without, and line names such as AY907 and SK9709 differ in width.
+     * Measured afresh each time, so the columns can also get narrower.
      */
-    private keepNextDepartures(): void {
-        const held = !!this.renderRoot.querySelector("ha-card.held");
-        for (const section of this.renderRoot.querySelectorAll<HTMLElement>("section")) {
-            const rows = section.querySelector<HTMLElement>(":scope > .rows");
-            const first = rows?.querySelector<HTMLElement>(".row");
-            if (held && rows && first) {
-                const bottom = section.clientTop + rows.offsetTop + rows.clientTop + first.offsetTop + first.offsetHeight;
-                section.style.minHeight = `${bottom}px`;
-            } else {
-                section.style.removeProperty("min-height");
-            }
-        }
-    }
-
     private alignBadges(): void {
         for (const rows of this.renderRoot.querySelectorAll<HTMLElement>(".rows")) {
-            rows.style.removeProperty("--badge-width");
-            // The layout width, not the drawn one, which a dialog opening with a scale animation would shrink. With its
-            // fractions and rounded up, so every badge gets exactly the widest one's width.
-            const widths = [...rows.querySelectorAll<HTMLElement>(".badge")].map((badge) => parseFloat(getComputedStyle(badge).width) || 0);
-            const widest = Math.ceil(Math.max(0, ...widths));
-            if (widest > 0) {
-                rows.style.setProperty("--badge-width", `${widest}px`);
+            for (const [part, property] of [
+                [".time", "--time-width"],
+                [".badge", "--badge-width"],
+            ]) {
+                rows.style.removeProperty(property);
+                // The layout width, not the drawn one, which a dialog opening with a scale animation would shrink. With its
+                // fractions and rounded up, so every one gets exactly the widest one's width.
+                const widths = [...rows.querySelectorAll<HTMLElement>(part)].map((each) => parseFloat(getComputedStyle(each).width) || 0);
+                const widest = Math.ceil(Math.max(0, ...widths));
+                if (widest > 0) {
+                    rows.style.setProperty(property, `${widest}px`);
+                }
             }
         }
     }
@@ -394,7 +347,7 @@ export class DeparturesCard extends LitElement {
     protected shouldUpdate(changed: PropertyValues): boolean {
         const previous = changed.get("hass") as HomeAssistant | undefined;
         // The layout decides whether the card is held to a height, so it redraws the card whatever else arrives with it.
-        if (changed.has("config") || changed.has("layout") || !this.config || !changed.has("hass") || !previous) {
+        if (changed.size > 1 || !this.config || !changed.has("hass") || !previous) {
             return true;
         }
         // Home Assistant hands the card every state change in the house; only its own sensors, the language and the locale
@@ -406,79 +359,142 @@ export class DeparturesCard extends LitElement {
         );
     }
 
+    /**
+     * The title the card shows: its own, nothing for one of spaces, and when left empty the stop's name for one stop or
+     * one list, which then has no heading of its own, or a word for stops.
+     */
+    private titleOf(stops: Stop[]): { title?: string; stop?: Stop } {
+        const title = this.config?.title;
+        if (typeof title === "string" && title !== "") {
+            return title.trim() ? { title } : {};
+        }
+        if (title === "") {
+            return {};
+        }
+        return stops.length === 1 ? { stop: stops[0] } : { title: this.text("common.stops") };
+    }
+
     protected render(): TemplateResult | typeof nothing {
         if (!this.hass || !this.config) {
             return nothing;
         }
         const sections = sectionsOf(this.config.entities);
-        const attributions = [
-            ...new Set(sections.map(({ entity }) => this.hass?.states[entity]?.attributes?.attribution).filter((text) => !!text)),
-        ];
-        const height = heightStyle(this.config, this.layout, this.minimumHeight());
-        const attribution = attributions.join(" · ");
+        this.shown.clear();
+        this.noticeSets.clear();
+        const stops =
+            sections.length === 0 ? [] : this.combines ? [this.combined(sections)] : sections.map((section) => this.section(section));
+        const { title, stop } = this.titleOf(stops);
         const classes = [
-            this.config.full_texts && "full",
-            height && "held",
-            (this.filled || this.spare) && "filled",
-            this.config.title && "titled",
+            heightStyle(this.config, this.layout) ? "held" : "follows",
+            this.config.layout === "two_lines" && "two-lines",
+            this.narrow && "narrow",
+            this.panels && "panels",
+            (title || stop) && "titled",
+            stop && "stop-title",
         ]
             .filter(Boolean)
             .join(" ");
-        const filled = filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
-        // Without a title the stops are centred, so the upper half of the room goes above them.
-        const spare = this.config.title ? this.spare : Math.floor(this.spare / 2);
-        const style = spare ? [filled, `--departures-spare: ${spare}px`].filter(Boolean).join("; ") : filled;
-        this.shown.clear();
-        const stops = this.combines ? this.combined(sections) : sections.map((section) => this.section(section));
         return html`
-            <ha-card class=${classes} style=${style}>
-                ${this.config.title ? html`<h1 class="card-title" title=${this.config.title}>${this.config.title}</h1>` : nothing}
-                ${sections.length === 0 ? html`<div class="message">${this.text("common.no_entities")}</div>` : nothing}
-                <div class="sections">${stops}</div>
-                ${attribution ? html`<div class="attribution" title=${attribution}>${attribution}</div>` : nothing}
+            <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
+                ${
+                    stop
+                        ? html`<div class="look-header">
+                              <button class="head-open" title=${stop.entity} @click=${() => this.moreInfo(stop.entity)}>
+                                  <span class="look-title" title=${stop.name}>${stop.name}</span>
+                                  ${stop.subtitle ? html`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
+                              </button>
+                              ${this.noticeButton(stop)}
+                          </div>`
+                        : title
+                          ? html`<div class="look-header"><span class="look-title" title=${title}>${title}</span></div>`
+                          : nothing
+                }
+                ${
+                    sections.length === 0
+                        ? html`<div class="message">${this.text("common.no_entities")}</div>`
+                        : html`<div class="stops look-scroll">
+                              ${stops.map(
+                                  (each) =>
+                                      html`<section class=${this.panels ? "panel" : ""}>
+                                          ${each === stop ? nothing : this.heading(each)} ${each.body}
+                                      </section>`,
+                              )}
+                          </div>`
+                }
             </ha-card>
             ${this.details()}
         `;
     }
 
-    private section(section: SectionConfig): TemplateResult {
+    private section(section: SectionConfig): Stop {
         const entity = this.hass?.states[section.entity];
         const direction = statedDirection(entity);
         // A sensor that says its direction gets it as its subtitle, as an airport's two boards would otherwise read alike.
         const subtitle = section.subtitle || (direction ? this.text(`common.${direction}`) : "");
-        const heading = this.heading(this.stopName(section), subtitle, section.entity);
+        const stop = { name: this.stopName(section), subtitle, entity: section.entity, notices: [] };
         const problem = this.problem(section.entity, false);
         if (problem || !entity) {
-            return html`<section>${heading}${problem}</section>`;
+            return { ...stop, body: problem ?? html`` };
         }
-        return this.list(heading, [entity], shownDepartures(section.entity, entity, false), direction === "arrivals");
+        const attribution = this.attributionOf(entity);
+        const notices = this.noticesOf([entity]);
+        const departures = shownDepartures(section.entity, entity, false);
+        return {
+            ...stop,
+            notices,
+            attribution,
+            body: this.list([entity], notices, departures, () => attribution, direction === "arrivals"),
+        };
+    }
+
+    /** A stop's notices, each once, unless they are hidden. */
+    private noticesOf(entities: HassEntity[]): string[] {
+        return this.config?.notices === "hidden" ? [] : [...new Set(entities.flatMap((entity) => stopNotices(entity.attributes.notices)))];
     }
 
     /**
-     * Every sensor as one list by time, each once however often it is listed. The heading names the stops it shows once
+     * Every sensor as one list by time, each once however often it is listed. It is named by the stops it shows once
      * each, and their direction when they all state the same one; the sections' own subtitles belong to sections. A sensor
      * that can't be shown has a line of its own saying which and why. Rows say which way they go only when both
      * directions are in the list.
      */
-    private combined(sections: SectionConfig[]): TemplateResult {
+    private combined(sections: SectionConfig[]): Stop {
         const unique = sections.filter((section, index) => sections.findIndex((other) => other.entity === section.entity) === index);
-        const problems = unique.map((section) => this.problem(section.entity, true));
-        const shown = unique.flatMap((section, index) => {
+        const problems = unique.map((section) => this.problem(section.entity, true)).filter((problem) => problem !== undefined);
+        const shown = unique.flatMap((section) => {
             const entity = this.hass?.states[section.entity];
-            return entity && !problems[index] ? [{ section, entity }] : [];
+            return entity && !this.problem(section.entity, true) ? [{ section, entity }] : [];
         });
         const entities = shown.map(({ entity }) => entity);
         const directions = new Set(entities.map((entity) => statedDirection(entity)));
         const [direction] = directions;
         const subtitle = directions.size === 1 && direction ? this.text(`common.${direction}`) : "";
         const names = [...new Set((shown.length ? shown.map(({ section }) => section) : unique).map((section) => this.stopName(section)))];
-        const heading = this.heading(names.join(", "), subtitle, (shown[0]?.section ?? unique[0]).entity);
-        const departures = shown.flatMap(({ section, entity }) => shownDepartures(section.entity, entity, true));
-        const both = new Set(departures.map((departure) => departure.direction)).size > 1;
+        const stop = { name: names.join(", "), subtitle, entity: (shown[0]?.section ?? unique[0]).entity, notices: [] };
         if (!shown.length) {
-            return html`<section>${heading}${problems}</section>`;
+            return { ...stop, body: problems };
         }
-        return this.list(html`${heading}${problems}`, entities, departures, directions.size === 1 && direction === "arrivals", both);
+        const attributions = new Map<string, string | undefined>();
+        const departures = shown.flatMap(({ section, entity }) => {
+            const list = shownDepartures(section.entity, entity, true);
+            list.forEach((departure) => attributions.set(departure.key, this.attributionOf(entity)));
+            return list;
+        });
+        const both = new Set(departures.map((departure) => departure.direction)).size > 1;
+        const arrivals = directions.size === 1 && direction === "arrivals";
+        const notices = this.noticesOf(entities);
+        const attribution = [...new Set(entities.map((entity) => this.attributionOf(entity)).filter(Boolean))].join(" · ") || undefined;
+        return {
+            ...stop,
+            notices,
+            attribution,
+            body: [...problems, this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both)],
+        };
+    }
+
+    private attributionOf(entity: HassEntity): string | undefined {
+        const attribution = entity.attributes.attribution;
+        return typeof attribution === "string" && attribution.trim() ? attribution : undefined;
     }
 
     /** A stop's name: the section's own, the sensor's, or its entity id when it has neither. */
@@ -486,17 +502,42 @@ export class DeparturesCard extends LitElement {
         return section.name || (this.hass?.states[section.entity]?.attributes?.stop_name as string | undefined) || section.entity;
     }
 
-    private heading(name: string, subtitle: string, entityId: string): TemplateResult {
+    /** A stop's heading, which opens its sensor: the first line of its panel, or under the card's own title. */
+    private heading(stop: Stop): TemplateResult {
         return html`
-            <button class="heading" title="${entityId}" @click=${() => this.moreInfo(entityId)}>
-                <span class="name" title=${name}>${name}</span>
-                ${subtitle ? html`<span class="subtitle" title=${subtitle}>${subtitle}</span>` : nothing}
-            </button>
+            <div class="heading-row">
+                <button class="heading" title="${stop.entity}" @click=${() => this.moreInfo(stop.entity)}>
+                    <span class="name" title=${stop.name}>${stop.name}</span>
+                    ${stop.subtitle ? html`<span class="subtitle" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
+                </button>
+                ${this.noticeButton(stop)}
+            </div>
         `;
     }
 
     /**
-     * What is wrong with a sensor the card can't show, or nothing when it can. In one list the heading doesn't name every
+     * With `notices: button`, a stop's notices behind a button at the end of its heading, which opens them in a popup as a
+     * departure's line opens its own. It takes no room of its own, so a notice coming or going never moves the departures.
+     */
+    private noticeButton(stop: Stop): TemplateResult | typeof nothing {
+        if (this.noticeMode !== "button" || !stop.notices.length) {
+            return nothing;
+        }
+        const key = `notices#${stop.entity}`;
+        this.noticeSets.set(key, { name: stop.name, notices: stop.notices, attribution: stop.attribution });
+        const label = this.text("common.notices");
+        return html`<button
+            class="notice-button"
+            title=${label}
+            aria-label=${label}
+            @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}
+        >
+            <ha-icon icon="mdi:alert-outline"></ha-icon>${stop.notices.length > 1 ? html`<span>${stop.notices.length}</span>` : nothing}
+        </button>`;
+    }
+
+    /**
+     * What is wrong with a sensor the card can't show, or nothing when it can. In one list the title doesn't name every
      * sensor, so an unavailable one is named in its message, as a missing one always is.
      */
     private problem(entityId: string, named: boolean): TemplateResult | undefined {
@@ -515,18 +556,19 @@ export class DeparturesCard extends LitElement {
     }
 
     /**
-     * A section's notices, its next departure large and the rest as rows. `mixed` is a list of both directions, where
-     * every departure shows which way it goes.
+     * A stop's notices, its next departure large and the rest as rows. `mixed` is a list of both directions, where every
+     * departure shows which way it goes.
      */
     private list(
-        heading: TemplateResult,
         entities: HassEntity[],
+        notices: string[],
         departures: ShownDeparture[],
+        attribution: (departure: ShownDeparture) => string | undefined,
         arrivals: boolean,
         mixed = false,
     ): TemplateResult {
-        const notices =
-            this.config?.show_notices === false ? [] : [...new Set(entities.flatMap((entity) => stopNotices(entity.attributes.notices)))];
+        // Behind a button they are in the heading instead.
+        const shownNotices = this.noticeMode === "button" ? [] : notices;
         const { next, rest } = visibleDepartures(
             departures,
             Date.now(),
@@ -537,40 +579,32 @@ export class DeparturesCard extends LitElement {
         // sensor shown, so an open popup closes when that sensor drops out.
         const keyOf = (departure: ShownDeparture) => `${entities[0].entity_id}#${departure.key}`;
         for (const departure of next ? [next, ...rest] : rest) {
-            this.shown.set(keyOf(departure), departure);
+            this.shown.set(keyOf(departure), { departure, attribution: attribution(departure) });
         }
         // What the rows' last column is, when they all call it the same: a gate, a track.
         const labels = new Set(rest.filter(shownPlatform).map((departure) => this.platformLabel(departure)));
         return html`
-            <section>
-                ${heading}
-                ${notices.map(
-                    (notice) =>
-                        html`<div class="stop-notice" title="${notice}">
-                            <ha-icon icon="mdi:alert-outline"></ha-icon><span>${notice}</span>
-                        </div>`,
-                )}
-                ${next ? this.next(next, keyOf(next), mixed) : nothing}
-                ${
-                    rest.length
-                        ? html`<div class="rule">${labels.size === 1 ? html`<span>${[...labels][0]}</span>` : nothing}</div>
-                              <div
-                                  class="rows ${rest.some((departure) => dayLabel(departure.estimated, Date.now(), this.language(), this.timeZone())) ? "with-days" : ""}"
-                              >
-                                  ${repeat(
-                                      rest,
-                                      (departure) => departure.key,
-                                      (departure) => this.row(departure, keyOf(departure), mixed),
-                                  )}
-                              </div>`
-                        : nothing
-                }
-                ${
-                    !next && !rest.length
-                        ? html`<div class="message">${this.text(arrivals ? "common.no_arrivals" : "common.no_departures")}</div>`
-                        : nothing
-                }
-            </section>
+            ${shownNotices.map(
+                (notice) => html`<div class="stop-notice"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${notice}</span></div>`,
+            )}
+            ${next ? this.next(next, keyOf(next), mixed) : nothing}
+            ${
+                rest.length
+                    ? html`<div class="rule">${labels.size === 1 ? html`<span>${[...labels][0]}</span>` : nothing}</div>
+                          <div class="rows">
+                              ${repeat(
+                                  rest,
+                                  (departure) => departure.key,
+                                  (departure) => this.row(departure, keyOf(departure), mixed),
+                              )}
+                          </div>`
+                    : nothing
+            }
+            ${
+                !next && !rest.length
+                    ? html`<div class="message">${this.text(arrivals ? "common.no_arrivals" : "common.no_departures")}</div>`
+                    : nothing
+            }
         `;
     }
 
@@ -586,7 +620,6 @@ export class DeparturesCard extends LitElement {
                 : minutes < 1
                   ? this.text("common.now")
                   : html`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
-        // The countdown comes first, as with texts shown in full it floats at the end of the first line.
         return html`
             <button class="next" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
                 <span class="countdown">${countdown}</span>
@@ -606,14 +639,13 @@ export class DeparturesCard extends LitElement {
     private row(departure: ShownDeparture, key: string, mixed: boolean): TemplateResult {
         const cancelled = !!departure.cancelled;
         const arrived = !cancelled && !!departure.arrived;
-        // The end comes first, as with texts shown in full it floats at the end of the first line.
         return html`
             <button
                 class="row ${cancelled ? "cancelled" : ""} ${arrived ? "came-in" : ""}"
                 @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}
             >
                 ${this.end(departure)}
-                <span class="time ${cancelled ? "struck" : ""}">${this.when(cancelled ? departure.scheduled : departure.estimated)}</span>
+                <span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>
                 ${this.badge(departure, "small")}
                 <span class="headsign" title=${departure.headsign ?? nothing}>${this.destination(departure, mixed, mixed)}</span>
             </button>
@@ -654,7 +686,7 @@ export class DeparturesCard extends LitElement {
     /**
      * Which way a departure goes, in front of its destination or origin: a plane takes off or lands, a train leaves or
      * comes in by a door. Buses and the rest say it only in a list of both directions (`mixed`), by the door too.
-     * The icon also tells of what is in the popup: in the accent colour for a departure with a notice, in green for one
+     * The icon also tells of what is in the popup: in the info colour for a departure with a notice, in green for one
      * that has come in. A departure with a notice and no direction icon gets an info sign instead.
      */
     private statusIcon(departure: ShownDeparture, direction: boolean, mixed: boolean): TemplateResult | typeof nothing {
@@ -673,18 +705,37 @@ export class DeparturesCard extends LitElement {
             : nothing;
     }
 
-    /** Everything about a departure, in the popup its line opens: what it says in words, its times and where it leaves from. */
+    /**
+     * Everything about a departure, in the popup its line opens: what it says in words, its times, where it leaves from,
+     * and where the data comes from.
+     */
     private details(): TemplateResult | typeof nothing {
         if (!hasPopovers()) {
             return nothing;
         }
-        const departure = this.open ? this.shown.get(this.open) : undefined;
+        const shown = this.open ? this.shown.get(this.open) : undefined;
+        const notices = this.open ? this.noticeSets.get(this.open) : undefined;
         return html`<div class="details" popover="auto" @beforetoggle=${this.detailsToggled}>
-            ${departure ? this.detailsOf(departure) : nothing}
+            ${shown ? this.detailsOf(shown) : notices ? this.noticesPopup(notices) : nothing}
         </div>`;
     }
 
-    private detailsOf(departure: ShownDeparture): TemplateResult {
+    /** A stop's notices in full, opened from its heading's button. */
+    private noticesPopup({ name, notices, attribution }: NoticeSet): TemplateResult {
+        return html`
+            <div class="details-title">
+                <ha-icon class="notice-icon" icon="mdi:alert-outline"></ha-icon>
+                <span class="headsign">${name}</span>
+                <button class="close" title=${this.text("common.close")} aria-label=${this.text("common.close")} @click=${this.hideDetails}>
+                    <ha-icon icon="mdi:close"></ha-icon>
+                </button>
+            </div>
+            ${notices.map((notice) => html`<p class="notice-text">${notice}</p>`)}
+            ${attribution ? html`<div class="attribution">${attribution}</div>` : nothing}
+        `;
+    }
+
+    private detailsOf({ departure, attribution }: Shown): TemplateResult {
         const cancelled = !!departure.cancelled;
         const landed = !cancelled && !!departure.arrived;
         const words: TemplateResult[] = [];
@@ -726,6 +777,7 @@ export class DeparturesCard extends LitElement {
                         : nothing
                 }
             </dl>
+            ${attribution ? html`<div class="attribution">${attribution}</div>` : nothing}
         `;
     }
 
@@ -755,9 +807,12 @@ export class DeparturesCard extends LitElement {
         }
         const margin = 8;
         const at = line.getBoundingClientRect();
-        const width = Math.min(card.getBoundingClientRect().width - 32, 360);
+        const box = card.getBoundingClientRect();
+        const width = Math.min(box.width - 32, 360);
         popup.style.width = `${width}px`;
-        popup.style.left = `${Math.max(margin, Math.min(at.left, window.innerWidth - width - margin))}px`;
+        // Centred on the card, and kept on the screen.
+        const left = box.left + (box.width - width) / 2;
+        popup.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
         const height = popup.offsetHeight;
         const under = at.bottom + 4;
         popup.style.top = `${under + height > window.innerHeight - margin ? Math.max(margin, at.top - height - 4) : under}px`;
@@ -825,10 +880,14 @@ export class DeparturesCard extends LitElement {
         return this.text(labels[departure.mode] ?? "common.platform");
     }
 
-    /** A clock time, with its day in front when it isn't today: "ma 06.15". */
-    private when(time: string): TemplateResult {
+    /**
+     * A clock time, with its day in front when it isn't today: "ma 06.15". A cancelled one has only its time struck
+     * through, as one line over the day's smaller text and the time's would bend at the step between them.
+     */
+    private when(time: string, struck = false): TemplateResult {
         const day = dayLabel(time, Date.now(), this.language(), this.timeZone());
-        return html`${day ? html`<span class="day">${day}</span> ` : nothing}${this.clock(time)}`;
+        const clock = struck ? html`<span class="struck">${this.clock(time)}</span>` : this.clock(time);
+        return html`${day ? html`<span class="day">${day}</span> ` : nothing}${clock}`;
     }
 
     private timeZone(): string | undefined {
@@ -854,74 +913,169 @@ export class DeparturesCard extends LitElement {
 
     static get styles(): CSSResultGroup {
         return [
+            lookHeader,
+            lookScroll,
             css`
-                /* The card is the container its sections measure, so two stops sit side by side by the card's own width. A query
-                   measures its content box, 34 px narrower than the card, so 586 px is a card of 620. */
+                /* The card is the container its stops measure, so two sit side by side by the card's own width. */
                 ha-card {
-                    /* ha-card's own transition covers every property, so a change in the rows filled would animate. */
+                    /* ha-card's own transition covers every property, so a change of its height would animate. */
                     transition: none;
-                    container-type: inline-size;
+                    box-sizing: border-box;
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
                     padding: 16px;
+                    container-type: inline-size;
                     font-variant-numeric: tabular-nums;
                 }
 
-                /*
-                 * The heights step in units of 32 px, half a row of a sections view (56 px and an 8 px gap): each later
-                 * departure 32, the title 32 and each stop under another 128. The card ends on a half row or a whole one by
-                 * its content, and fillRows rounds it to whole rows unless row_step is half. The room that leaves goes under
-                 * the title, or without one its upper half goes above the stops.
-                 */
-                .card-title {
-                    margin: 0 0 calc(4px + var(--departures-spare, 0px));
-                    font-size: var(--ha-card-header-font-size, 24px);
-                    font-weight: var(--ha-font-weight-normal, 400);
-                    line-height: 28px;
+                ha-card.narrow {
+                    padding: 12px;
+                    --look-pad: 12px;
                 }
 
-                .sections {
+                /* The stop's name as the title opens its sensor, lit as a row that opens its entity is. It fills the header
+                   row but for the notice button at its end. */
+                .head-open {
+                    position: relative;
+                    isolation: isolate;
+                    flex: 1 1 auto;
+                    align-self: stretch;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    min-width: 0;
+                    padding: 0;
+                    border: none;
+                    background: none;
+                    color: inherit;
+                    font: inherit;
+                    text-align: start;
+                    cursor: pointer;
+                }
+
+                /* A stop's heading in a panel, with the notice button at the far end. */
+                .heading-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    min-width: 0;
+                }
+
+                .heading-row > .heading {
+                    flex: 0 1 auto;
+                }
+
+                /*
+                 * A stop's notices behind a button, in the warning colour of a notice shown in full. 20 px high, as the
+                 * heading's line, so a notice coming or going never moves anything, and with the count when there are
+                 * several.
+                 */
+                .notice-button {
+                    --mdc-icon-size: 16px;
+                    flex: none;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 2px;
+                    height: 20px;
+                    margin-inline-start: auto;
+                    padding: 0 6px;
+                    border: none;
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--warning-color, #ffa600) 16%, transparent);
+                    color: var(--warning-color, #ffa600);
+                    font: inherit;
+                    font-size: 12px;
+                    font-weight: var(--ha-font-weight-bold, 700);
+                    line-height: 16px;
+                    cursor: pointer;
+                }
+
+                .notice-button ha-icon {
+                    display: flex;
+                }
+
+                @media (hover: hover) {
+                    .notice-button:hover {
+                        background: color-mix(in srgb, var(--warning-color, #ffa600) 28%, transparent);
+                    }
+                }
+
+                .notice-button:focus-visible {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
+                }
+
+                .head-sub {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    font-size: 13px;
+                    line-height: 18px;
+                    color: var(--secondary-text-color);
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                /*
+                 * The stops, which scroll as one under the title while the card is held. A lit line reaches 4 px past its
+                 * text at its start, into the card's padding, and the scroller with it, as it clips at its sides too.
+                 */
+                .stops {
+                    flex: 0 1 auto;
+                    min-height: 0;
                     display: grid;
                     grid-template-columns: minmax(0, 1fr);
+                    align-content: start;
+                    /* Room inside the scroller for the light around a line at its start and top, which it would cut off. */
+                    margin-inline-start: -4px;
+                    padding-inline-start: 4px;
+                    margin-top: -4px;
+                    padding-top: 4px;
                 }
 
-                ha-card:not(.titled) > .sections {
-                    margin-top: var(--departures-spare, 0px);
+                /* Held, the stops take the room the title leaves, from nothing, so their content never makes the card taller. */
+                .held > .stops {
+                    flex: 1 1 0;
                 }
 
-                section + section {
-                    border-top: 1px solid var(--divider-color);
-                    margin-top: 18px;
-                    padding-top: 18px;
+                .titled:not(.stop-title) > .stops {
+                    margin-top: 4px;
+                }
+
+                /* Two stops or more are panels, 10 px apart, side by side once the card is 620 px wide. */
+                .panels .stops {
+                    gap: 10px;
                 }
 
                 @container (min-width: 586px) {
-                    .sections:has(section + section) {
+                    .panels .stops:has(.panel + .panel) {
                         grid-template-columns: repeat(2, minmax(0, 1fr));
-                        column-gap: 32px;
-                    }
-
-                    section + section {
-                        border-top: none;
-                        margin-top: 0;
-                        padding-top: 0;
-                    }
-
-                    section:nth-child(2n) {
-                        border-inline-start: 1px solid var(--divider-color);
-                        margin-inline-start: -16px;
-                        padding-inline-start: 16px;
-                    }
-
-                    section:nth-child(n + 3) {
-                        border-top: 1px solid var(--divider-color);
-                        margin-top: 18px;
-                        padding-top: 18px;
                     }
                 }
 
+                /*
+                 * A panel's padding leaves a lit line 4 px from its sides and bottom, and its name as much room under it,
+                 * down to the next departure's lit area, as above it.
+                 */
+                .panel {
+                    padding: 6px 8px 2px;
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                }
+
+                .panel > .next:last-child,
+                .panel > .message:last-child {
+                    margin-bottom: 4px;
+                }
+
                 .heading {
+                    position: relative;
+                    isolation: isolate;
                     display: flex;
                     flex-wrap: wrap;
                     align-items: baseline;
+                    align-self: start;
                     gap: 0 8px;
                     min-width: 0;
                     max-width: 100%;
@@ -935,34 +1089,39 @@ export class DeparturesCard extends LitElement {
                     cursor: pointer;
                 }
 
+                section {
+                    display: flex;
+                    flex-direction: column;
+                    min-width: 0;
+                }
+
                 .name {
                     font-size: 14px;
                     font-weight: var(--ha-font-weight-medium, 500);
                     overflow-wrap: anywhere;
                 }
 
+                .panel .name {
+                    font-weight: 600;
+                }
+
                 .subtitle,
-                .message,
-                .attribution {
+                .message {
                     color: var(--secondary-text-color);
                 }
 
-                /* A secondary text, cut short unless full_texts asks for it whole. */
+                /* A secondary text, cut short. Its tooltip has it in full. */
                 .subtitle {
                     min-width: 0;
-                    font-size: 14px;
+                    font-size: 13px;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
 
-                .full .subtitle {
-                    white-space: normal;
-                    overflow-wrap: anywhere;
-                }
-
                 .message {
                     padding: 8px 0 4px;
+                    font-size: 13px;
                 }
 
                 /* A departure's line is a button that opens its popup. */
@@ -986,7 +1145,7 @@ export class DeparturesCard extends LitElement {
                     isolation: isolate;
                 }
 
-                :is(.next, .row)::before {
+                :is(.next, .row, .heading, .head-open)::before {
                     content: "";
                     position: absolute;
                     z-index: -1;
@@ -998,23 +1157,27 @@ export class DeparturesCard extends LitElement {
                     inset: -4px;
                 }
 
+                .heading::before {
+                    inset: -2px -4px;
+                }
+
                 @media (hover: hover) {
-                    :is(.next, .row):hover::before {
-                        background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+                    :is(.next, .row, .heading, .head-open):hover::before {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     }
                 }
 
-                :is(.next, .row):focus-visible {
+                :is(.next, .row, .heading, .head-open):focus-visible {
                     outline: none;
                 }
 
-                :is(.next, .row):focus-visible::before {
+                :is(.next, .row, .heading, .head-open):focus-visible::before {
                     outline: 2px solid var(--primary-color);
                 }
 
                 /* The next departure is always 44 px: its destination is cut short rather than moved to a line of its own, so
-                   the card's height never comes from what a departure says. */
-                /* As tall with nothing under its destination, which is then centred, so its height doesn't follow its data. */
+                   the card's height never comes from what a departure says. As tall with nothing under its destination,
+                   which is then centred, so its height doesn't follow its data. */
                 .next {
                     display: flex;
                     align-items: center;
@@ -1022,6 +1185,11 @@ export class DeparturesCard extends LitElement {
                     min-height: 44px;
                     margin-top: 10px;
                     padding: 0;
+                }
+
+                /* Under the stop's name as the title, the title row's own room under its text stands for the gap. */
+                .stops > section:first-child > .next:first-child {
+                    margin-top: 2px;
                 }
 
                 .next .countdown {
@@ -1040,7 +1208,7 @@ export class DeparturesCard extends LitElement {
                     line-height: 26px;
                 }
 
-                ha-card:not(.full) :is(.next, .row) .headsign {
+                :is(.next, .row) .headsign {
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
@@ -1084,40 +1252,67 @@ export class DeparturesCard extends LitElement {
                 }
 
                 /*
-                 * With texts shown in full, a destination that doesn't fit beside the rest of its line takes the next line
-                 * whole, and wraps only when it is longer than that. Nothing is measured: the line's end floats at the right
-                 * of the first line and the destination is a block in the text's flow, so it goes under by itself when the
-                 * first line has no room for it.
+                 * On two lines a departure's destination has a line of its own under the rest, the width of the card, so
+                 * every departure is as tall as the next whatever its destination says. The next one's line, its delay and
+                 * gate, and its countdown are on top, with its destination large under them; a later one's time, line and
+                 * end are on top, with its destination small and quiet under its line.
                  */
-                .full .next {
-                    display: flow-root;
-                    line-height: 44px;
+                .two-lines .next {
+                    display: grid;
+                    grid-template-columns: auto minmax(0, 1fr) auto;
+                    grid-template-areas: "badge meta countdown" "headsign headsign headsign";
+                    align-items: center;
+                    gap: 4px 14px;
                 }
 
-                .full .next > * {
-                    line-height: normal;
+                .two-lines .next-text {
+                    display: contents;
                 }
 
-                .full .next .countdown {
-                    float: inline-end;
-                    margin-inline-start: 14px;
-                    line-height: 44px;
+                .two-lines .next .badge {
+                    grid-area: badge;
                 }
 
-                .full .next .badge.large {
-                    display: inline-block;
-                    margin-inline-end: 14px;
-                    vertical-align: middle;
+                .two-lines .next .meta {
+                    grid-area: meta;
+                    min-width: 0;
                 }
 
-                .full .next-text {
-                    display: inline-block;
-                    max-width: 100%;
-                    vertical-align: middle;
+                .two-lines .next .countdown {
+                    grid-area: countdown;
                 }
 
-                .full :is(.next, .row) .headsign {
-                    overflow-wrap: break-word;
+                .two-lines .next .headsign {
+                    grid-area: headsign;
+                }
+
+                .two-lines .row {
+                    display: grid;
+                    grid-template-columns: auto auto minmax(0, 1fr) auto;
+                    grid-template-areas: "time badge . end" ". headsign headsign headsign";
+                    gap: 0 10px;
+                    padding: 5px 0;
+                }
+
+                .two-lines .row .time {
+                    grid-area: time;
+                }
+
+                .two-lines .row .badge {
+                    grid-area: badge;
+                    justify-self: start;
+                }
+
+                .two-lines .row .end {
+                    grid-area: end;
+                    align-self: center;
+                }
+
+                .two-lines .row .headsign {
+                    grid-area: headsign;
+                    font-size: 13px;
+                    line-height: 18px;
+                    color: var(--secondary-text-color);
                 }
 
                 .countdown {
@@ -1136,7 +1331,7 @@ export class DeparturesCard extends LitElement {
                 }
 
                 /* A line known by a long name rather than a number wraps inside its badge at its spaces. A word never splits:
-               the badge is at least as wide as its longest word, as a flight number cut in two reads as another flight. */
+                   the badge is at least as wide as its longest word, as a flight number cut in two reads as another flight. */
                 .badge {
                     flex: none;
                     box-sizing: border-box;
@@ -1223,8 +1418,8 @@ export class DeparturesCard extends LitElement {
                     padding-top: 4px;
                 }
 
-                /* A later departure is always one line, 32 px, with its destination taking the room left and cut short when
-                   it is longer. */
+                /* A later departure is one line, 32 px, with its destination taking the room left and cut short when it is
+                   longer. On two lines it is 48 px. */
                 .row {
                     box-sizing: border-box;
                     display: flex;
@@ -1240,9 +1435,13 @@ export class DeparturesCard extends LitElement {
                     order: 1;
                 }
 
+                /* At least 44 px, and as wide as the widest time in its list, its day included, which alignBadges measures.
+                   Ending at the column's end, so every time is as far from its line and the clock times line up, with a day
+                   standing out in front. */
                 .time {
                     flex: none;
-                    min-width: 44px;
+                    min-width: var(--time-width, 44px);
+                    text-align: end;
                     font-weight: var(--ha-font-weight-bold, 700);
                     white-space: nowrap;
                 }
@@ -1251,41 +1450,14 @@ export class DeparturesCard extends LitElement {
                    smaller text doesn't make its row taller. */
                 .day {
                     line-height: 1;
-                    font-size: 0.75em;
+                    font-size: 11px;
                     font-weight: var(--ha-font-weight-medium, 500);
                     color: var(--secondary-text-color);
-                }
-
-                .rows.with-days .time {
-                    min-width: 72px;
                 }
 
                 .row .headsign {
                     flex: 1 1 auto;
                     min-width: 0;
-                }
-
-                .full .row {
-                    display: flow-root;
-                }
-
-                .full .row .end {
-                    float: inline-end;
-                    margin-inline-start: 10px;
-                    height: 20px;
-                    align-items: center;
-                }
-
-                .full .row :is(.time, .badge) {
-                    display: inline-block;
-                    margin-inline-end: 10px;
-                    vertical-align: top;
-                }
-
-                .full .row .headsign {
-                    display: inline-block;
-                    max-width: 100%;
-                    vertical-align: top;
                 }
 
                 /* A departure's popup, in the top layer over the page, placed by showDetails. */
@@ -1309,10 +1481,10 @@ export class DeparturesCard extends LitElement {
 
                 .details-title {
                     display: flex;
-                    align-items: flex-start;
+                    align-items: center;
                     gap: 8px;
                     margin-bottom: 6px;
-                    font-size: 15px;
+                    font-size: 14px;
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
@@ -1322,11 +1494,17 @@ export class DeparturesCard extends LitElement {
                     overflow-wrap: break-word;
                 }
 
+                /* A round icon button, standing out of the popup's padding by as much as its disc is larger than its icon. */
                 .close {
-                    --mdc-icon-size: 18px;
+                    --mdc-icon-size: 20px;
+                    flex: none;
                     display: flex;
-                    margin: -4px -6px 0 0;
-                    padding: 4px;
+                    align-items: center;
+                    justify-content: center;
+                    width: 32px;
+                    height: 32px;
+                    margin: -6px -6px -6px 0;
+                    padding: 0;
                     border: 0;
                     border-radius: 50%;
                     background: none;
@@ -1334,11 +1512,20 @@ export class DeparturesCard extends LitElement {
                     cursor: pointer;
                 }
 
-                .close:hover,
+                .close ha-icon {
+                    display: flex;
+                }
+
+                @media (hover: hover) {
+                    .close:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                        color: var(--primary-text-color);
+                    }
+                }
+
                 .close:focus-visible {
-                    background: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
-                    color: var(--primary-text-color);
-                    outline: none;
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
                 }
 
                 .details dl {
@@ -1361,6 +1548,29 @@ export class DeparturesCard extends LitElement {
                     vertical-align: -2px;
                 }
 
+                /* Where the data comes from, as its terms ask, under what it says. */
+                .notice-icon {
+                    --mdc-icon-size: 18px;
+                    display: flex;
+                    flex: none;
+                    color: var(--warning-color, #ffa600);
+                }
+
+                .notice-text {
+                    margin: 0 0 6px;
+                    font-size: 13px;
+                    line-height: 18px;
+                    overflow-wrap: anywhere;
+                }
+
+                .details .attribution {
+                    margin-top: 8px;
+                    font-size: 11px;
+                    line-height: 15px;
+                    color: var(--secondary-text-color);
+                    overflow-wrap: anywhere;
+                }
+
                 .late,
                 .early,
                 .on-time {
@@ -1368,7 +1578,7 @@ export class DeparturesCard extends LitElement {
                 }
 
                 .on-time {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                 }
 
                 .row.cancelled .headsign,
@@ -1391,25 +1601,26 @@ export class DeparturesCard extends LitElement {
 
                 /* One that has come in is good news, not a problem, so not in a notice's red. */
                 .arrived {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
-                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. */
+                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. Lowered a pixel,
+                   its middle meets the middle of the capitals beside it, in Roboto and Manrope alike. */
                 .direction {
                     --mdc-icon-size: 17px;
                     width: 17px;
                     height: 17px;
                     display: inline-flex;
-                    vertical-align: -3px;
+                    vertical-align: -1px;
                     margin-inline-end: 4px;
                     color: var(--secondary-text-color);
                 }
 
-                /* A departure with a notice in its popup, and one that has come in. */
+                /* A departure with a notice in its popup is information, not a choice, so not in the primary colour. */
                 .direction.noted,
                 .noted {
-                    color: var(--primary-color);
+                    color: var(--info-color, #039be5);
                 }
 
                 .noted {
@@ -1417,7 +1628,7 @@ export class DeparturesCard extends LitElement {
                 }
 
                 .direction.landed {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                 }
 
                 .next .direction {
@@ -1435,26 +1646,26 @@ export class DeparturesCard extends LitElement {
                     width: 14px;
                     height: 14px;
                     display: inline-flex;
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                 }
 
                 .late {
-                    color: var(--warning-color, #b45309);
+                    color: var(--warning-color, #ffa600);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
                 .early {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
                 .alert {
-                    color: var(--error-color, #c62828);
+                    color: var(--error-color, #db4437);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
-                /* A notice for the whole stop, such as track works, takes one line, 32 px with its margin, cut short unless
-                   full_texts asks for it whole. Its tooltip has it in full. */
+                /* A notice for the whole stop, such as track works, is shown whole, however many lines it takes: it is what
+                   a rider most needs to read. */
                 .stop-notice {
                     display: flex;
                     align-items: flex-start;
@@ -1465,18 +1676,11 @@ export class DeparturesCard extends LitElement {
                     font-size: 13px;
                     line-height: 20px;
                     color: var(--primary-text-color);
-                    background: rgba(var(--rgb-warning-color, 255, 166, 0), 0.12);
+                    background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
                 }
 
                 .stop-notice span {
                     min-width: 0;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .full .stop-notice span {
-                    white-space: normal;
                     overflow-wrap: anywhere;
                 }
 
@@ -1489,114 +1693,19 @@ export class DeparturesCard extends LitElement {
                     width: 16px;
                     height: 16px;
                     margin-top: 1px;
-                    color: var(--warning-color, #b45309);
+                    color: var(--warning-color, #ffa600);
                 }
 
-                .attribution {
-                    margin-top: 12px;
-                    font-size: 11px;
-                    line-height: 15px;
-                    text-align: end;
-                }
-
-                /*
-             * Held to a height, the card is a column whose title and attribution stay put. The stops share what is left
-             * as rows of their grid, each a column of its own whose heading, notices and next departure stay put while
-             * only its later departures scroll. A stop's measured minimum keeps those and one row in view.
-             */
-                ha-card.held {
-                    box-sizing: border-box;
-                    display: flex;
-                    flex-direction: column;
-                    overflow: hidden;
-                }
-
-                .held .card-title,
-                .held .attribution {
-                    flex: none;
-                }
-
-                /* Held, the title and the attribution keep to one line, cut short when longer, so the minimum holds at any width. */
-                .held:not(.full) .card-title,
-                .held:not(.full) .attribution {
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                /* The stops are clipped by height only, as a lit line reaches past their sides. */
-                .held .sections {
-                    flex: 1 1 auto;
-                    min-height: 0;
-                    overflow-y: clip;
-                    align-content: start;
-                }
-
-                /* Filling its rows up to a limit, or held with less than a row to spare, the stops shrink but never grow, as
-                   the room left over goes under the title and fillRows would otherwise measure it as content, keeping the
-                   card from ever shrinking. */
-                .held.filled .sections {
-                    flex-grow: 0;
-                }
-
-                .held section {
-                    position: relative;
-                    box-sizing: border-box;
-                    display: flex;
-                    flex-direction: column;
-                    min-height: 0;
-                    overflow-y: clip;
-                }
-
-                /* A stop without later departures has nothing to scroll and keeps its height. */
-                .held section:not(:has(> .rows)) {
-                    min-height: auto;
-                    overflow: visible;
-                }
-
-                /* Nothing in a stop shrinks. */
-                .held section > * {
-                    flex: none;
-                }
-
+                /* Held, the stops' headings keep to one line too, cut short when they don't fit, so the least rows hold. */
                 .held .heading {
-                    align-self: flex-start;
-                }
-
-                /* Held, a stop's heading keeps to one line too, its name and subtitle cut short when they don't fit. */
-                .held:not(.full) .heading {
                     flex-wrap: nowrap;
                 }
 
-                .held:not(.full) .name {
+                .held .name {
                     min-width: 0;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
-                }
-
-                /* Inside the card, as a held stop clips what is drawn outside it. */
-                .heading:focus-visible {
-                    outline: 2px solid var(--primary-color);
-                    outline-offset: -2px;
-                }
-
-                /* A scroller clips at its sides too, so it is 4 px wider each way, for a lit line. */
-                .held section > .rows {
-                    margin-inline: -4px;
-                    padding-inline: 4px;
-                    position: relative;
-                    flex: 1 1 auto;
-                    min-height: 0;
-                    overflow-y: auto;
-                    scrollbar-width: thin;
-                }
-
-                /* Room between the rows and the scrollbar, and the scrollbar's gutter, only for a stop whose rows scroll, which
-                   markScrollers marks. */
-                .held section > .rows.scrolls {
-                    padding-inline-end: 8px;
-                    scrollbar-gutter: stable;
                 }
             `,
             fadeStyles,

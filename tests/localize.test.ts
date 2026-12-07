@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { LANGUAGE_CODES, translate } from "../src/localize/localize";
+import fi from "../src/localize/languages/fi.json";
 
 // The tests run from the repository root.
 const FOLDER = join(process.cwd(), "src", "localize", "languages");
@@ -31,12 +32,23 @@ describe("languages", () => {
         expect(keys(language(code)).sort()).toEqual(keys(language("en")).sort());
     });
 
-    it("fall back to English for a text a language lacks, and to the key for one nobody has", () => {
+    it("fall back to English for a language with no file, and to the key for a text nobody has", () => {
         expect(translate("fi", "common.name")).toBe("Lähdöt");
         expect(translate("xx", "common.name")).toBe(translate("en", "common.name"));
         expect(translate("fi-FI", "common.name")).toBe("Lähdöt");
         expect(translate("fi_FI", "common.name")).toBe("Lähdöt");
         expect(translate("xx-YY", "common.name")).toBe(translate("en", "common.name"));
         expect(translate("fi", "no.such.key")).toBe("no.such.key");
+    });
+
+    it("falls back to English for a text a language's file lacks", () => {
+        const common = fi.common as Record<string, string>;
+        const close = common.close;
+        delete common.close;
+        try {
+            expect(translate("fi", "common.close")).toBe("Close");
+        } finally {
+            common.close = close;
+        }
     });
 });

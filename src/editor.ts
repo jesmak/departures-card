@@ -1,18 +1,17 @@
 /**
- * The card's visual editor: the title, the stops with their headings, how many departures each shows, cancelled ones,
- * notices, whether texts are shown in full, whether the stops are one list, and how the card rounds its height to the
- * rows of a sections view, and how a list that scrolls shows that there is more. Its height mode is set in YAML only.
+ * The card's visual editor, one column: the title, the stops with their headings, how many departures each shows,
+ * the layout, cancelled ones, notices and whether the stops are one list. Its `rows`, `height` and `hide_scrollbar` are
+ * set in YAML only, as a sections view's layout tab sets the card's height, as on the other list cards.
  */
 import { LitElement, css, html, nothing } from "lit";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { DEFAULT_DEPARTURES, DEFAULT_SCROLL_INDICATOR } from "./const";
-import { scrollIndicatorData, scrollIndicatorSchema, tidyScrollIndicator } from "./fade";
+import { DEFAULT_DEPARTURES } from "./const";
 import { departuresSensors, sectionsOf } from "./departures";
 import type { HomeAssistant } from "./hass";
-import { rowStepData, rowStepSchema, tidyRowStep } from "./rows";
 import { browserLanguage, translate } from "./localize/localize";
+import { LAYOUTS, NOTICE_MODES } from "./types";
 import type { DeparturesCardConfig, SectionConfig } from "./types";
 
 interface SchemaEntry {
@@ -22,8 +21,8 @@ interface SchemaEntry {
 const DEFAULTS: Record<string, unknown> = {
     departures: DEFAULT_DEPARTURES,
     show_cancelled: true,
-    show_notices: true,
-    full_texts: false,
+    notices: "shown",
+    layout: "one_line",
     combine: false,
 };
 
@@ -54,21 +53,21 @@ function stopsSchema(hass: HomeAssistant, text: (key: string) => string) {
     ];
 }
 
-function optionsSchema(config: DeparturesCardConfig, text: (key: string) => string) {
+function optionsSchema(text: (key: string) => string) {
     return [
+        { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
         {
-            type: "grid",
-            name: "",
-            schema: [
-                { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
-                { name: "show_cancelled", selector: { boolean: {} } },
-                { name: "show_notices", selector: { boolean: {} } },
-                { name: "full_texts", selector: { boolean: {} } },
-                { name: "combine", selector: { boolean: {} } },
-            ],
+            name: "layout",
+            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
         },
-        ...rowStepSchema(config, text),
-        ...scrollIndicatorSchema(text),
+        { name: "show_cancelled", selector: { boolean: {} } },
+        {
+            name: "notices",
+            selector: {
+                select: { mode: "dropdown", options: NOTICE_MODES.map((value) => ({ value, label: text(`editor.notices_${value}`) })) },
+            },
+        },
+        { name: "combine", selector: { boolean: {} } },
     ];
 }
 
@@ -98,7 +97,7 @@ export function compactSections(sections: SectionConfig[]): Array<string | Secti
 
 /** The form's values as the card's configuration, with the stops compacted and empty values and defaults left out. */
 export function configFromForm(value: DeparturesCardConfig): DeparturesCardConfig {
-    const config: DeparturesCardConfig = tidyScrollIndicator(tidyRowStep(value), DEFAULT_SCROLL_INDICATOR);
+    const config: DeparturesCardConfig = { ...value };
     config.entities = compactSections((config.entities ?? []) as SectionConfig[]);
     if (!config.title) {
         delete config.title;
@@ -113,7 +112,7 @@ export function configFromForm(value: DeparturesCardConfig): DeparturesCardConfi
 }
 
 @customElement("departures-card-editor")
-export class DeparturesCardEditor extends LitElement {
+class DeparturesCardEditor extends LitElement {
     @property({ attribute: false }) public hass?: HomeAssistant;
     @state() private config: DeparturesCardConfig = { type: "custom:departures-card", entities: [] };
 
@@ -126,7 +125,7 @@ export class DeparturesCardEditor extends LitElement {
             return nothing;
         }
         // The form edits every stop as an object; plain entity ids are expanded for it.
-        const data = formData(scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR));
+        const data = formData(this.config);
         // Two forms, so that the stops' helper, which Home Assistant's list of objects doesn't show, sits under the stops.
         return html`
             <ha-form
@@ -134,13 +133,14 @@ export class DeparturesCardEditor extends LitElement {
                 .data=${data}
                 .schema=${stopsSchema(this.hass, (key) => this.text(key))}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry: SchemaEntry) => (entry.name === "title" ? this.helper("title") : undefined)}
                 @value-changed=${this.valueChanged}
             ></ha-form>
             <p class="helper">${this.text("editor.entities_helper")}</p>
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${optionsSchema(this.config, (key) => this.text(key))}
+                .schema=${optionsSchema((key) => this.text(key))}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry: SchemaEntry) => this.helper(entry.name)}
                 @value-changed=${this.valueChanged}

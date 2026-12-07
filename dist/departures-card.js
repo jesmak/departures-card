@@ -1,4 +1,4 @@
-/*! departures-card 2.0.0 | MIT License */
+/*! departures-card 3.0.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -711,10 +711,9 @@ var c4 = e5(class extends i5 {
 });
 
 // src/const.ts
-var CARD_VERSION = "2.0.0";
+var CARD_VERSION = "3.0.0";
 var DEPARTURES_VERSION = 1;
 var DEFAULT_DEPARTURES = 4;
-var DEFAULT_SCROLL_INDICATOR = "both";
 var GONE_AFTER_MS = 6e4;
 var ARRIVED_KEPT_MS = 30 * 6e4;
 var ARRIVED_ROWS = 2;
@@ -824,37 +823,335 @@ function isLight(hex) {
   return 1.05 / (luminance + 0.05) < 4.5;
 }
 
-// src/fade.ts
-var SCROLL_INDICATORS = ["both", "fade", "scrollbar"];
-function validScrollIndicator(config) {
-  return config.scroll_indicator === void 0 || config.scroll_indicator === null || SCROLL_INDICATORS.includes(config.scroll_indicator);
+// src/localize/languages/en.json
+var en_default = {
+  common: {
+    name: "Departures",
+    description: "The next departures from stops, railway stations, airports and harbours",
+    invalid_configuration: "Invalid configuration. Add at least one departures sensor.",
+    invalid_title: "Invalid title. It must be text.",
+    invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
+    removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
+    invalid_layout: "Invalid layout. It must be one_line or two_lines.",
+    invalid_notices: "Invalid notices. It must be shown, button or hidden.",
+    invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
+    invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
+    stops: "Stops",
+    no_entities: "No stops yet. Add a departures sensor in the card's settings.",
+    no_entity: "Entity {entity} not found",
+    not_departures: "{entity} is not a departures sensor",
+    unavailable: "Departures are not available right now",
+    no_departures: "No upcoming departures",
+    now: "Now",
+    min: "min",
+    cancelled: "Cancelled",
+    track: "Track",
+    platform: "Platform",
+    gate: "Gate",
+    berth: "Berth",
+    realtime: "Real-time estimate",
+    departures: "Departures",
+    arrivals: "Arrivals",
+    no_arrivals: "No arrivals",
+    area: "Area",
+    landed: "Landed",
+    arrived: "Arrived",
+    departing: "Departing",
+    arriving: "Arriving",
+    status: "Status",
+    scheduled: "Scheduled",
+    estimated: "Estimate",
+    on_time: "On time",
+    close: "Close",
+    notices: "Notices",
+    entity_unavailable: "{entity} isn't available right now"
+  },
+  editor: {
+    title: "Title",
+    title_helper: "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",
+    entities: "Stops",
+    entities_helper: "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",
+    entity: "Departures sensor",
+    name: "Name",
+    name_helper: "Replaces the stop's own name",
+    subtitle: "Subtitle",
+    subtitle_helper: "Such as the direction, towards the centre. Not used in one list.",
+    departures: "Departures shown",
+    departures_helper: "Per stop, or in total when the stops are one list. Arrivals show at most the latest two that have come in or were cancelled.",
+    show_cancelled: "Show cancelled departures",
+    notices: "Notices",
+    notices_helper: "Track works and other notices for the whole stop",
+    notices_shown: "In full under the stop's name",
+    notices_button: "Behind a button by the stop's name",
+    notices_hidden: "Hidden",
+    layout: "Layout",
+    layout_helper: "Two lines put a departure's destination on a line of its own, so long names fit on a narrow card",
+    layout_one_line: "One line",
+    layout_two_lines: "Two lines",
+    combine: "Show as one list",
+    combine_helper: "Every stop's departures and arrivals in one list in time order"
+  }
+};
+
+// src/localize/languages/fi.json
+var fi_default = {
+  common: {
+    name: "L\xE4hd\xF6t",
+    description: "Seuraavat l\xE4hd\xF6t pys\xE4keilt\xE4, rautatieasemilta, lentoasemilta ja satamista",
+    invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi pys\xE4kkianturi.",
+    invalid_title: "Virheellinen otsikko (title). Sen on oltava teksti\xE4.",
+    invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
+    removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. README kertoo lis\xE4\xE4 p\xE4ivitt\xE4misest\xE4.",
+    invalid_layout: "Virheellinen asettelu (layout). Sen on oltava one_line tai two_lines.",
+    invalid_notices: "Virheellinen tiedotteiden n\xE4ytt\xF6tapa (notices). Sen on oltava shown, button tai hidden.",
+    invalid_rows: "Virheellinen rivim\xE4\xE4r\xE4 (rows). Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
+    invalid_height: "Virheellinen korkeus (height). Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
+    stops: "Pys\xE4kit",
+    no_entities: "Ei viel\xE4 pys\xE4kkej\xE4. Lis\xE4\xE4 pys\xE4kkianturi kortin asetuksista.",
+    no_entity: "Entiteetti\xE4 {entity} ei l\xF6ydy",
+    not_departures: "{entity} ei ole pys\xE4kkianturi",
+    unavailable: "L\xE4ht\xF6tiedot eiv\xE4t ole juuri nyt saatavilla",
+    no_departures: "Ei tulevia l\xE4ht\xF6j\xE4",
+    now: "Nyt",
+    min: "min",
+    cancelled: "Peruttu",
+    track: "Raide",
+    platform: "Laituri",
+    gate: "Portti",
+    berth: "Laituri",
+    realtime: "Reaaliaikainen arvio",
+    departures: "L\xE4htev\xE4t",
+    arrivals: "Saapuvat",
+    no_arrivals: "Ei saapuvia",
+    area: "Alue",
+    landed: "Maassa",
+    arrived: "Saapunut",
+    departing: "L\xE4htev\xE4",
+    arriving: "Saapuva",
+    status: "Tila",
+    scheduled: "Aikataulu",
+    estimated: "Arvio",
+    on_time: "Aikataulussa",
+    close: "Sulje",
+    notices: "Tiedotteet",
+    entity_unavailable: "{entity} ei ole juuri nyt saatavilla"
+  },
+  editor: {
+    title: "Otsikko",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 k\xE4ytet\xE4\xE4n pys\xE4kin nime\xE4, kun vain yksi anturi on lis\xE4tty kortille. Otsikko on Pys\xE4kit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sis\xE4ll\xF6ksi v\xE4lily\xF6nti.",
+    entities: "Pys\xE4kit",
+    entities_helper: "Pys\xE4kkianturit, kukin omana osionaan tai kaikki yhten\xE4 listana. Kadun molemmat puolet mahtuvat samaan korttiin.",
+    entity: "Pys\xE4kkianturi",
+    name: "Nimi",
+    name_helper: "Korvaa pys\xE4kin oman nimen",
+    subtitle: "Alaotsikko",
+    subtitle_helper: "Esimerkiksi suunta, keskustaan p\xE4in. Ei k\xE4yt\xF6ss\xE4 yhten\xE4 listana.",
+    departures: "N\xE4ytett\xE4vi\xE4 l\xE4ht\xF6j\xE4",
+    departures_helper: "Pys\xE4kki\xE4 kohden, tai yhteens\xE4, kun pys\xE4kit ovat yhten\xE4 listana. Saapuvissa n\xE4ytet\xE4\xE4n enint\xE4\xE4n kaksi viimeksi saapunutta tai peruttua.",
+    show_cancelled: "N\xE4yt\xE4 perutut l\xE4hd\xF6t",
+    notices: "Tiedotteet",
+    notices_helper: "Rataty\xF6t ja muut koko pys\xE4kki\xE4 koskevat tiedotteet",
+    notices_shown: "Kokonaan pys\xE4kin nimen alla",
+    notices_button: "Painikkeen takana pys\xE4kin nimen vieress\xE4",
+    notices_hidden: "Piilotettu",
+    layout: "Asettelu",
+    layout_helper: "Kahdella rivill\xE4 l\xE4hd\xF6n m\xE4\xE4r\xE4np\xE4\xE4 on omalla rivill\xE4\xE4n, jolloin pitk\xE4tkin nimet mahtuvat kapeaan korttiin",
+    layout_one_line: "Yksi rivi",
+    layout_two_lines: "Kaksi rivi\xE4",
+    combine: "N\xE4yt\xE4 yhten\xE4 listana",
+    combine_helper: "Kaikkien pys\xE4kkien l\xE4hd\xF6t ja saapumiset yhdess\xE4 listassa aikaj\xE4rjestyksess\xE4"
+  }
+};
+
+// src/localize/localize.ts
+var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
+var LANGUAGES = Object.fromEntries(
+  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
+);
+var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
+function translate(language, key) {
+  for (const code of languageCodes(language)) {
+    const text = read(LANGUAGES[code], key);
+    if (text !== void 0) {
+      return text;
+    }
+  }
+  return read(LANGUAGES.en, key) ?? key;
 }
-function scrollIndicator(config, fallback) {
-  return config.scroll_indicator ?? fallback;
+function languageCodes(language) {
+  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
+  const base = tag.split("-")[0];
+  return tag === base ? [base] : [tag, base];
 }
-function scrollIndicatorSchema(text) {
+function read(table, key) {
+  let value = table;
+  for (const part of key.split(".")) {
+    if (value === null || typeof value !== "object") {
+      return void 0;
+    }
+    value = value[part];
+  }
+  return typeof value === "string" ? value : void 0;
+}
+function browserLanguage() {
+  return document.documentElement.lang || navigator.language || "en";
+}
+
+// src/types.ts
+var LAYOUTS = ["one_line", "two_lines"];
+var NOTICE_MODES = ["shown", "button", "hidden"];
+
+// src/editor.ts
+var DEFAULTS = {
+  departures: DEFAULT_DEPARTURES,
+  show_cancelled: true,
+  notices: "shown",
+  layout: "one_line",
+  combine: false
+};
+function stopsSchema(hass, text) {
   return [
+    { name: "title", selector: { text: {} } },
     {
-      name: "scroll_indicator",
+      name: "entities",
+      required: true,
       selector: {
-        select: {
-          mode: "dropdown",
-          options: SCROLL_INDICATORS.map((value) => ({ value, label: text(`editor.scroll_indicator_${value}`) }))
+        object: {
+          multiple: true,
+          label_field: "entity",
+          description_field: "subtitle",
+          fields: {
+            entity: {
+              label: text("editor.entity"),
+              required: true,
+              selector: { entity: { include_entities: departuresSensors(hass) } }
+            },
+            name: { label: text("editor.name"), description: text("editor.name_helper"), selector: { text: {} } },
+            subtitle: { label: text("editor.subtitle"), description: text("editor.subtitle_helper"), selector: { text: {} } }
+          }
         }
       }
     }
   ];
 }
-function scrollIndicatorData(config, fallback) {
-  return { ...config, scroll_indicator: scrollIndicator(config, fallback) };
+function optionsSchema(text) {
+  return [
+    { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
+    {
+      name: "layout",
+      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
+    },
+    { name: "show_cancelled", selector: { boolean: {} } },
+    {
+      name: "notices",
+      selector: {
+        select: { mode: "dropdown", options: NOTICE_MODES.map((value) => ({ value, label: text(`editor.notices_${value}`) })) }
+      }
+    },
+    { name: "combine", selector: { boolean: {} } }
+  ];
 }
-function tidyScrollIndicator(config, fallback) {
-  const tidied = { ...config };
-  if (scrollIndicator(tidied, fallback) === fallback) {
-    delete tidied.scroll_indicator;
+function formData(config) {
+  const set = Object.fromEntries(Object.entries(config).filter(([, value]) => value != null));
+  const entities = typeof config.entities === "string" ? [config.entities] : config.entities;
+  return { ...DEFAULTS, ...set, entities: sectionsOf(entities) };
+}
+function compactSections(sections) {
+  return sectionsOf(sections).map((section) => {
+    const entry = { entity: section.entity };
+    if (section.name) {
+      entry.name = section.name;
+    }
+    if (section.subtitle) {
+      entry.subtitle = section.subtitle;
+    }
+    return entry.name || entry.subtitle ? entry : entry.entity;
+  });
+}
+function configFromForm(value) {
+  const config = { ...value };
+  config.entities = compactSections(config.entities ?? []);
+  if (!config.title) {
+    delete config.title;
   }
-  return tidied;
+  for (const [key, defaultValue] of Object.entries(DEFAULTS)) {
+    if (config[key] === defaultValue || config[key] === void 0 || config[key] === null || config[key] === "") {
+      delete config[key];
+    }
+  }
+  return config;
 }
+var DeparturesCardEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.config = { type: "custom:departures-card", entities: [] };
+  }
+  setConfig(config) {
+    this.config = { ...config };
+  }
+  render() {
+    if (!this.hass) {
+      return A;
+    }
+    const data = formData(this.config);
+    return b2`
+            <ha-form
+                .hass=${this.hass}
+                .data=${data}
+                .schema=${stopsSchema(this.hass, (key) => this.text(key))}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => entry.name === "title" ? this.helper("title") : void 0}
+                @value-changed=${this.valueChanged}
+            ></ha-form>
+            <p class="helper">${this.text("editor.entities_helper")}</p>
+            <ha-form
+                .hass=${this.hass}
+                .data=${data}
+                .schema=${optionsSchema((key) => this.text(key))}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => this.helper(entry.name)}
+                @value-changed=${this.valueChanged}
+            ></ha-form>
+        `;
+  }
+  static get styles() {
+    return i`
+            .helper {
+                margin: 8px 0 16px;
+                padding: 0 16px;
+                font-size: 12px;
+                line-height: 1.4;
+                color: var(--secondary-text-color);
+            }
+        `;
+  }
+  valueChanged(event) {
+    const config = configFromForm(event.detail.value);
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+  text(key) {
+    return translate(this.language(), key);
+  }
+  helper(name) {
+    const key = `editor.${name}_helper`;
+    const helper = translate(this.language(), key);
+    return helper === key ? void 0 : helper;
+  }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], DeparturesCardEditor.prototype, "hass", 2);
+__decorateClass([
+  r5()
+], DeparturesCardEditor.prototype, "config", 2);
+DeparturesCardEditor = __decorateClass([
+  t3("departures-card-editor")
+], DeparturesCardEditor);
+
+// src/fade.ts
 var fadeStyles = i`
     .fades {
         --fade-length: min(24px, 25%);
@@ -862,27 +1159,46 @@ var fadeStyles = i`
     }
 
     .fade-top {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
-        );
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
+            ),
+            linear-gradient(#000, #000);
     }
 
     .fade-bottom {
-        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px));
+        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px)), linear-gradient(#000, #000);
     }
 
     .fade-top.fade-bottom {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
-            #000 calc(100% - var(--fade-length, 24px)),
-            transparent
-        );
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
+                #000 calc(100% - var(--fade-length, 24px)),
+                transparent
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    /*
+     * The fade stops short of the part's own scrollbar, which a second layer keeps whole. --look-bar is what the bar
+     * takes, from look.ts, and nothing in a card without it.
+     */
+    .fade-top,
+    .fade-bottom {
+        mask-size:
+            calc(100% - var(--look-bar, 0px)) 100%,
+            var(--look-bar, 0px) 100%;
+        mask-position:
+            0 0,
+            100% 0;
+        mask-repeat: no-repeat;
     }
 
     /* Over the card's own scrollbar style, whatever its selector. */
@@ -964,434 +1280,165 @@ var ScrollFade = class {
   }
 };
 
-// src/height.ts
-var HEIGHT_MODES = ["auto", "fixed", "max"];
-var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
-function validHeight(config) {
-  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
+// src/list-size.ts
+var ROW_PX = 56;
+var ROW_GAP_PX = 8;
+var DEFAULT_LIST_ROWS = 4;
+var REMOVED_OPTIONS = ["height_mode", "max_height", "row_step", "scroll_indicator"];
+function removedOptions(config) {
+  return REMOVED_OPTIONS.filter((name) => name in config);
 }
-function heightMode(config) {
-  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
+function rowsHeight(rows) {
+  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
 }
-var ROW_HEIGHT = 56;
-var ROW_GAP = 8;
-function heightStyle(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") {
+function rowsOf(height) {
+  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
+}
+function validRows(config, minRows) {
+  const rows = config.rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= minRows;
+}
+function validHeight(config, minRows) {
+  const height = config.height;
+  return height === void 0 || height === null || typeof height === "number" && height >= rowsHeight(minRows);
+}
+function layoutRows(config) {
+  return config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+}
+function wholeRows(height) {
+  return rowsHeight(rowsOf(height));
+}
+function listHeight(config) {
+  return (config.list_rows ?? DEFAULT_LIST_ROWS) * (ROW_PX + ROW_GAP_PX);
+}
+function ownHeight(config) {
+  if (typeof config.rows === "number") {
+    return rowsHeight(config.rows);
+  }
+  return typeof config.height === "number" ? config.height : void 0;
+}
+function gridRows(config) {
+  const height = ownHeight(config);
+  return height === void 0 ? void 0 : rowsOf(height);
+}
+function heightStyle(config, layout) {
+  if (layout === "grid" && typeof layoutRows(config) === "number") {
     return "height: 100%";
   }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return `height: ${Math.max(config.height, minimum)}px`;
-  }
-  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
+  const height = ownHeight(config);
+  return height === void 0 ? "" : `height: ${height}px`;
 }
-function gridMinRows(minimum) {
-  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
+function cardSize(config, rest = 2) {
+  const set = layoutRows(config);
+  const held = typeof set === "number" ? rowsHeight(set) : ownHeight(config);
+  return Math.ceil((held ?? wholeRows(listHeight(config) + rest * (ROW_PX + ROW_GAP_PX))) / 50);
 }
-function heightCardSize(config, content, minimum = 0) {
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return Math.max(1, Math.round(Math.max(config.height, minimum) / 50));
-  }
-  return mode === "max" && config.max_height ? Math.max(1, Math.min(content, Math.round(Math.max(config.max_height, minimum) / 50))) : content;
+function filledHeights(rest, list, most) {
+  const content = rest + Math.min(list, most);
+  const card = wholeRows(content - 0.01);
+  return list > most ? { card, list: most + card - content } : { card };
 }
 
-// src/rows.ts
-var ROW_STEPS = ["full", "half"];
-var ROW_PX = 64;
-var ROW_GAP_PX = 8;
-function validRowStep(config) {
-  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
-}
-var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
-var SLACK_PX = 0.01;
-function drawnScale(card) {
-  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
-  const drawn = card.getBoundingClientRect().width;
-  return layout > 0 && drawn > 0 ? drawn / layout : 1;
-}
-function filledHeight(content, config, limit = Infinity) {
-  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
-}
-function spareRoom(filled, content) {
-  return Math.max(0, Math.floor(filled - content + SLACK_PX));
-}
-function heldSpare(held, content) {
-  const spare = spareRoom(held, content);
-  return spare < ROW_PX ? spare : 0;
-}
-function fillLimit(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout !== "grid" || typeof rows === "number") {
-    return 0;
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return 0;
-  }
-  if (mode !== "max" || !config.max_height) {
-    return Infinity;
-  }
-  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
-  return Math.max(down, filledHeight(minimum, config));
-}
-function filledStyle(config, layout, minimum, filled) {
-  const limit = fillLimit(config, layout, minimum);
-  if (!limit) {
-    return heightStyle(config, layout, minimum);
-  }
-  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
-}
-function rowStepSchema(config, text) {
-  if (heightMode(config) === "fixed" && config.height) {
-    return [];
-  }
-  return [
-    {
-      name: "row_step",
-      selector: {
-        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
-      }
+// src/look.ts
+var lookHeader = /* @__PURE__ */ (() => i`
+    .look-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        min-width: 0;
     }
-  ];
-}
-function rowStepData(config) {
-  return { ...config, row_step: config.row_step ?? "full" };
-}
-function tidyRowStep(config) {
-  const tidied = { ...config };
-  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
-    delete tidied.row_step;
-  }
-  return tidied;
-}
 
-// src/localize/languages/en.json
-var en_default = {
-  common: {
-    name: "Departures",
-    description: "The next departures from stops, railway stations and airports",
-    invalid_configuration: "Invalid configuration. Add at least one departures sensor.",
-    invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
-    invalid_height: "Invalid height. height and max_height must be positive numbers of pixels, and height_mode auto, fixed or max.",
-    invalid_row_step: "Invalid rounding. row_step must be full or half.",
-    invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
-    no_entities: "No stops yet. Add a departures sensor in the card's settings.",
-    no_entity: "Entity {entity} not found",
-    not_departures: "{entity} is not a departures sensor",
-    unavailable: "Departures are not available right now",
-    no_departures: "No upcoming departures",
-    now: "Now",
-    min: "min",
-    cancelled: "Cancelled",
-    track: "Track",
-    platform: "Platform",
-    gate: "Gate",
-    berth: "Berth",
-    realtime: "Real-time estimate",
-    departures: "Departures",
-    arrivals: "Arrivals",
-    no_arrivals: "No arrivals",
-    area: "Area",
-    landed: "Landed",
-    arrived: "Arrived",
-    departing: "Departing",
-    arriving: "Arriving",
-    status: "Status",
-    scheduled: "Scheduled",
-    estimated: "Estimate",
-    on_time: "On time",
-    close: "Close",
-    entity_unavailable: "{entity} isn't available right now"
-  },
-  editor: {
-    title: "Title",
-    entities: "Stops",
-    entities_helper: "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",
-    entity: "Departures sensor",
-    name: "Name",
-    name_helper: "Replaces the stop's own name",
-    subtitle: "Subtitle",
-    subtitle_helper: "Such as the direction, towards the centre. Not used in one list.",
-    departures: "Departures shown",
-    departures_helper: "Per stop, or in the whole list when the stops are one list, cancelled ones included. On the arrivals list they include at most the latest two that have come in or were cancelled.",
-    show_cancelled: "Show cancelled departures",
-    show_notices: "Show notices",
-    show_notices_helper: "Track works and other notices for the whole stop, under its name",
-    full_texts: "Show texts in full",
-    full_texts_helper: "Every text the card would cut short wraps instead",
-    combine: "Show as one list",
-    combine_helper: "Every stop's departures and arrivals in one list in time order",
-    row_step: "Rounding in a sections view",
-    row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space.",
-    row_step_full: "Whole rows",
-    row_step_half: "Half rows",
-    scroll_indicator: "Scrolling",
-    scroll_indicator_helper: "Shown when the card's height is limited and its content doesn't all fit",
-    scroll_indicator_both: "Faded edge and scrollbar",
-    scroll_indicator_fade: "Faded edge",
-    scroll_indicator_scrollbar: "Scrollbar"
-  }
-};
-
-// src/localize/languages/fi.json
-var fi_default = {
-  common: {
-    name: "L\xE4hd\xF6t",
-    description: "Seuraavat l\xE4hd\xF6t pys\xE4keilt\xE4, rautatieasemilta ja lentoasemilta",
-    invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi pys\xE4kkianturi.",
-    invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
-    invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
-    invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
-    invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
-    no_entities: "Ei viel\xE4 pys\xE4kkej\xE4. Lis\xE4\xE4 pys\xE4kkianturi kortin asetuksista.",
-    no_entity: "Entiteetti\xE4 {entity} ei l\xF6ydy",
-    not_departures: "{entity} ei ole pys\xE4kkianturi",
-    unavailable: "L\xE4ht\xF6tiedot eiv\xE4t ole juuri nyt saatavilla",
-    no_departures: "Ei tulevia l\xE4ht\xF6j\xE4",
-    now: "Nyt",
-    min: "min",
-    cancelled: "Peruttu",
-    track: "Raide",
-    platform: "Laituri",
-    gate: "Portti",
-    berth: "Laituri",
-    realtime: "Reaaliaikainen arvio",
-    departures: "L\xE4htev\xE4t",
-    arrivals: "Saapuvat",
-    no_arrivals: "Ei saapuvia",
-    area: "Alue",
-    landed: "Maassa",
-    arrived: "Saapunut",
-    departing: "L\xE4htev\xE4",
-    arriving: "Saapuva",
-    status: "Tila",
-    scheduled: "Aikataulu",
-    estimated: "Arvio",
-    on_time: "Aikataulussa",
-    close: "Sulje",
-    entity_unavailable: "{entity} ei ole juuri nyt saatavilla"
-  },
-  editor: {
-    title: "Otsikko",
-    entities: "Pys\xE4kit",
-    entities_helper: "Pys\xE4kkianturit, kukin omana osionaan tai kaikki yhten\xE4 listana. Kadun molemmat puolet mahtuvat samaan korttiin.",
-    entity: "Pys\xE4kkianturi",
-    name: "Nimi",
-    name_helper: "Korvaa pys\xE4kin oman nimen",
-    subtitle: "Alaotsikko",
-    subtitle_helper: "Esimerkiksi suunta, keskustaan p\xE4in. Ei k\xE4yt\xF6ss\xE4 yhten\xE4 listana.",
-    departures: "N\xE4ytett\xE4vi\xE4 l\xE4ht\xF6j\xE4",
-    departures_helper: "Pys\xE4kki\xE4 kohden, tai koko listassa, kun pys\xE4kit ovat yhten\xE4 listana, perutut vuorot mukaan lukien. Saapuvien listalla niihin kuuluu enint\xE4\xE4n kaksi viimeisint\xE4 saapunutta tai peruttua.",
-    show_cancelled: "N\xE4yt\xE4 perutut l\xE4hd\xF6t",
-    show_notices: "N\xE4yt\xE4 tiedotteet",
-    show_notices_helper: "Rataty\xF6t ja muut koko pys\xE4kki\xE4 koskevat tiedotteet sen nimen alla",
-    full_texts: "N\xE4yt\xE4 tekstit kokonaan",
-    full_texts_helper: "Kaikki tekstit, jotka kortti muuten lyhent\xE4isi, rivitet\xE4\xE4n",
-    combine: "N\xE4yt\xE4 yhten\xE4 listana",
-    combine_helper: "Kaikkien pys\xE4kkien l\xE4hd\xF6t ja saapumiset yhdess\xE4 listassa aikaj\xE4rjestyksess\xE4",
-    row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
-    row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin.",
-    row_step_full: "Kokonaisiin riveihin",
-    row_step_half: "Puolikkaisiin riveihin",
-    scroll_indicator: "Vieritys",
-    scroll_indicator_helper: "N\xE4kyy, kun kortin korkeus on rajattu eik\xE4 koko sis\xE4lt\xF6 mahdu siihen",
-    scroll_indicator_both: "H\xE4ivytetty reuna ja vierityspalkki",
-    scroll_indicator_fade: "H\xE4ivytetty reuna",
-    scroll_indicator_scrollbar: "Vierityspalkki"
-  }
-};
-
-// src/localize/localize.ts
-var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
-var LANGUAGES = Object.fromEntries(
-  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
-);
-var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
-function translate(language, key) {
-  for (const code of languageCodes(language)) {
-    const text = read(LANGUAGES[code], key);
-    if (text !== void 0) {
-      return text;
+    .look-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 400;
+        color: var(--primary-text-color);
     }
-  }
-  return read(LANGUAGES.en, key) ?? key;
-}
-function languageCodes(language) {
-  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
-  const base = tag.split("-")[0];
-  return tag === base ? [base] : [tag, base];
-}
-function read(table, key) {
-  let value = table;
-  for (const part of key.split(".")) {
-    if (value === null || typeof value !== "object") {
-      return void 0;
-    }
-    value = value[part];
-  }
-  return typeof value === "string" ? value : void 0;
-}
-function browserLanguage() {
-  return document.documentElement.lang || navigator.language || "en";
-}
 
-// src/editor.ts
-var DEFAULTS = {
-  departures: DEFAULT_DEPARTURES,
-  show_cancelled: true,
-  show_notices: true,
-  full_texts: false,
-  combine: false
-};
-function stopsSchema(hass, text) {
-  return [
-    { name: "title", selector: { text: {} } },
-    {
-      name: "entities",
-      required: true,
-      selector: {
-        object: {
-          multiple: true,
-          label_field: "entity",
-          description_field: "subtitle",
-          fields: {
-            entity: {
-              label: text("editor.entity"),
-              required: true,
-              selector: { entity: { include_entities: departuresSensors(hass) } }
-            },
-            name: { label: text("editor.name"), description: text("editor.name_helper"), selector: { text: {} } },
-            subtitle: { label: text("editor.subtitle"), description: text("editor.subtitle_helper"), selector: { text: {} } }
-          }
+    /* Flex boxes without a line height: an inline icon's line box sits it below the disc's centre. */
+    .look-disc {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--look-state, var(--secondary-text-color)) 16%, transparent);
+        color: var(--look-state, var(--state-icon-color, var(--secondary-text-color)));
+        --mdc-icon-size: 20px;
+    }
+
+    .look-disc ha-icon {
+        display: flex;
+    }
+
+    /* The title's 24 px line ends 4 px above the row's end, so this line starts 2 px under it. */
+    .look-sub {
+        flex: none;
+        min-width: 0;
+        margin-top: -2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    /* Indented to the title: the disc and the gap. */
+    .look-header:has(.look-disc) + .look-sub {
+        padding-inline-start: 40px;
+    }
+`)();
+var lookScroll = /* @__PURE__ */ (() => i`
+    .look-scroll {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        scrollbar-color: auto;
+        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
+        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+    }
+
+    .look-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb:hover {
+        background: var(--secondary-text-color);
+    }
+
+    /* While a fold slides, set by the card on an ancestor, the thumb would change size on every frame. */
+    .look-sliding .look-scroll::-webkit-scrollbar-thumb {
+        background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .look-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
         }
-      }
     }
-  ];
+`)();
+function markBar(host, scroller) {
+  host.style.setProperty("--look-bar", `${scroller ? scroller.offsetWidth - scroller.clientWidth : 0}px`);
 }
-function optionsSchema(config, text) {
-  return [
-    {
-      type: "grid",
-      name: "",
-      schema: [
-        { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
-        { name: "show_cancelled", selector: { boolean: {} } },
-        { name: "show_notices", selector: { boolean: {} } },
-        { name: "full_texts", selector: { boolean: {} } },
-        { name: "combine", selector: { boolean: {} } }
-      ]
-    },
-    ...rowStepSchema(config, text),
-    ...scrollIndicatorSchema(text)
-  ];
-}
-function formData(config) {
-  const set = Object.fromEntries(Object.entries(config).filter(([, value]) => value != null));
-  const entities = typeof config.entities === "string" ? [config.entities] : config.entities;
-  return { ...DEFAULTS, ...set, entities: sectionsOf(entities) };
-}
-function compactSections(sections) {
-  return sectionsOf(sections).map((section) => {
-    const entry = { entity: section.entity };
-    if (section.name) {
-      entry.name = section.name;
-    }
-    if (section.subtitle) {
-      entry.subtitle = section.subtitle;
-    }
-    return entry.name || entry.subtitle ? entry : entry.entity;
-  });
-}
-function configFromForm(value) {
-  const config = tidyScrollIndicator(tidyRowStep(value), DEFAULT_SCROLL_INDICATOR);
-  config.entities = compactSections(config.entities ?? []);
-  if (!config.title) {
-    delete config.title;
-  }
-  for (const [key, defaultValue] of Object.entries(DEFAULTS)) {
-    if (config[key] === defaultValue || config[key] === void 0 || config[key] === null || config[key] === "") {
-      delete config[key];
-    }
-  }
-  return config;
-}
-var DeparturesCardEditor = class extends i4 {
-  constructor() {
-    super(...arguments);
-    this.config = { type: "custom:departures-card", entities: [] };
-  }
-  setConfig(config) {
-    this.config = { ...config };
-  }
-  render() {
-    if (!this.hass) {
-      return A;
-    }
-    const data = formData(scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR));
-    return b2`
-            <ha-form
-                .hass=${this.hass}
-                .data=${data}
-                .schema=${stopsSchema(this.hass, (key) => this.text(key))}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                @value-changed=${this.valueChanged}
-            ></ha-form>
-            <p class="helper">${this.text("editor.entities_helper")}</p>
-            <ha-form
-                .hass=${this.hass}
-                .data=${data}
-                .schema=${optionsSchema(this.config, (key) => this.text(key))}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => this.helper(entry.name)}
-                @value-changed=${this.valueChanged}
-            ></ha-form>
-        `;
-  }
-  static get styles() {
-    return i`
-            .helper {
-                margin: 8px 0 16px;
-                padding: 0 16px;
-                font-size: 12px;
-                line-height: 1.4;
-                color: var(--secondary-text-color);
-            }
-        `;
-  }
-  valueChanged(event) {
-    const config = configFromForm(event.detail.value);
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-  }
-  text(key) {
-    return translate(this.language(), key);
-  }
-  helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
-  }
-  language() {
-    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
-  }
-};
-__decorateClass([
-  n4({ attribute: false })
-], DeparturesCardEditor.prototype, "hass", 2);
-__decorateClass([
-  r5()
-], DeparturesCardEditor.prototype, "config", 2);
-DeparturesCardEditor = __decorateClass([
-  t3("departures-card-editor")
-], DeparturesCardEditor);
 
 // src/departures-card.ts
-var TITLE_GAP_PX = 4;
-var SIDE_BY_SIDE_PX = 620;
-function narrowestWidth(columns) {
-  return columns * (307 + 8) / 12 - 8;
-}
+var MIN_ROWS = 2;
+var NARROW_PX = 400;
+var SLACK_PX = 0.01;
+var px = (value) => parseFloat(value) || 0;
 function hasPopovers() {
   return "showPopover" in HTMLElement.prototype;
 }
@@ -1403,6 +1450,7 @@ var DIRECTION_ICONS = {
   plane: { departing: "mdi:airplane-takeoff", arriving: "mdi:airplane-landing" },
   train: DOORS
 };
+var OWN_REMOVED_OPTIONS = ["full_texts", "show_notices"];
 console.info(
   `%c  DEPARTURES-CARD 
 %c  ${CARD_VERSION}    `,
@@ -1421,12 +1469,13 @@ registry.customCards.push({
 var DeparturesCard = class extends i4 {
   constructor() {
     super();
-    this.filled = 0;
-    this.spare = 0;
+    this.narrow = false;
     /** The departures drawn, by their keys, for the popup. */
     this.shown = /* @__PURE__ */ new Map();
+    /** The stops' notices behind their buttons, by their popups' keys. */
+    this.noticeSets = /* @__PURE__ */ new Map();
     this.hideDetails = () => this.renderRoot.querySelector(".details")?.hidePopover();
-    this.resizes = new ResizeObserver(() => this.alignBadgesSoon());
+    this.resizes = new ResizeObserver(() => this.measureSoon());
     /**
      * A click outside closes the popup before the click itself arrives. One on the popup's own line would open it
      * again, so that line is remembered until the click is over.
@@ -1442,8 +1491,8 @@ var DeparturesCard = class extends i4 {
     };
     new ScrollFade(
       this,
-      () => this.renderRoot.querySelector("ha-card.held") ? this.renderRoot.querySelectorAll("section > .rows") : [],
-      () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
+      () => this.renderRoot.querySelectorAll(".stops"),
+      () => this.config?.hide_scrollbar === true ? "fade" : "both"
     );
   }
   static getConfigElement() {
@@ -1458,17 +1507,27 @@ var DeparturesCard = class extends i4 {
     if (!config || !Array.isArray(entities) || entities.length > 0 && sectionsOf(entities).length === 0) {
       throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
     }
+    if (config.title != null && typeof config.title !== "string") {
+      throw new Error(translate(browserLanguage(), "common.invalid_title"));
+    }
     if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
       throw new Error(translate(browserLanguage(), "common.invalid_departures"));
     }
-    if (!validHeight(config)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_height"));
+    const removed = [...removedOptions(config), ...OWN_REMOVED_OPTIONS.filter((name) => name in config)];
+    if (removed.length > 0) {
+      throw new Error(translate(browserLanguage(), "common.removed_options").replace("{options}", removed.join(", ")));
     }
-    if (!validRowStep(config)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
+    if (config.layout != null && !LAYOUTS.includes(config.layout)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_layout"));
     }
-    if (!validScrollIndicator(config)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+    if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_notices"));
+    }
+    if (!validRows(config, MIN_ROWS)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_rows").replace("{min}", String(MIN_ROWS)));
+    }
+    if (!validHeight(config, MIN_ROWS)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
     }
     this.config = { ...config, entities };
   }
@@ -1476,51 +1535,40 @@ var DeparturesCard = class extends i4 {
   get combines() {
     return !!this.config?.combine && new Set(sectionsOf(this.config.entities).map((section) => section.entity)).size > 1;
   }
+  /** Two stops or more, each in a panel of its own. */
+  get panels() {
+    return !this.combines && sectionsOf(this.config?.entities).length > 1;
+  }
+  /** Behind a button only where a popup can show them, as without the Popover API the button could open nothing. */
+  get noticeMode() {
+    const mode = this.config?.notices ?? "shown";
+    return mode === "button" && !hasPopovers() ? "shown" : mode;
+  }
+  /**
+   * In a masonry view's units of 50 px. Held, the height it is held to; otherwise the title, and each stop's heading,
+   * next departure and later rows, with what a panel adds.
+   */
   getCardSize() {
-    const rows = this.config?.departures ?? DEFAULT_DEPARTURES;
-    const entities = this.config ? sectionsOf(this.config.entities).map((section) => section.entity) : [];
-    const content = 1 + (2 + rows) * (!this.config || this.combines ? 1 : entities.length);
-    return heightCardSize(this.config ?? {}, content, this.minimumHeight());
+    if (!this.config) {
+      return 1;
+    }
+    if (heightStyle(this.config, this.layout) !== "") {
+      return cardSize(this.config);
+    }
+    const rows = this.config.departures ?? DEFAULT_DEPARTURES;
+    const stops = this.combines ? 1 : Math.max(1, sectionsOf(this.config.entities).length);
+    const two = this.config.layout === "two_lines";
+    const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 16 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
+    return Math.ceil((32 + 40 + stops * stop) / 50);
   }
   /**
    * In a sections view the card takes a whole section and is never narrower: a departure keeps to one line, and
-   * narrower than a section a flight's number, delay and gate leave its destination no room.
+   * narrower than a section a flight's number, delay and gate leave its destination no room. With no rows or height of
+   * its own it follows its content, which the layout tab calls automatic.
    */
   getGridOptions() {
-    return { columns: 12, min_columns: 12, rows: "auto", min_rows: gridMinRows(this.minimumHeight(true)) };
-  }
-  /**
-   * Held to a height, the title, the attribution and every stop's heading, which a held card keeps to one line each,
-   * and every stop's next departure and first row after it still fit, each on its one line.
-   * In a sections view, columns that keep the card wide enough for two stops side by side even at their narrowest
-   * count the stops in pairs, otherwise they are one above the other. Notices, texts shown in full, the line about a
-   * sensor that can't be shown and a long line name wrapping on a card narrower than a section allows come with the
-   * data, so they aren't counted.
-   */
-  minimumHeight(grid = this.layout === "grid") {
-    if (!this.config) {
-      return 0;
-    }
-    const borderAndPadding = 34;
-    const title = this.config.title ? 32 : 0;
-    const attribution = 27;
-    const next = 74;
-    const row = (this.config.departures ?? DEFAULT_DEPARTURES) > 1 ? 49 : 0;
-    const stops = this.combines ? 1 : sectionsOf(this.config.entities).length;
-    if (stops === 0) {
-      return 0;
-    }
-    if (grid && narrowestWidth(this.columns()) >= SIDE_BY_SIDE_PX) {
-      return borderAndPadding + title + attribution + Math.ceil(stops / 2) * (next + row);
-    }
-    const divider = 37;
-    return borderAndPadding + title + attribution + stops * (next + row) + (stops - 1) * divider;
-  }
-  /** The columns set in the layout tab, in either form Home Assistant has saved them, or a whole section. */
-  columns() {
-    const config = this.config;
-    const columns = config?.grid_options ? config.grid_options.columns : typeof config?.layout_options?.grid_columns === "number" ? config.layout_options.grid_columns * 3 : void 0;
-    return typeof columns === "number" ? columns : 12;
+    const rows = gridRows(this.config ?? {});
+    return { columns: 12, min_columns: 12, min_rows: MIN_ROWS, ...rows === void 0 ? {} : { rows } };
   }
   /** The countdowns run on between the sensor's updates, so the card redraws itself while it is on the page. */
   connectedCallback() {
@@ -1534,6 +1582,8 @@ var DeparturesCard = class extends i4 {
     this.resizes.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
     window.removeEventListener("scroll", this.hideDetails, true);
+    this.open = void 0;
+    this.dismissed = void 0;
   }
   updated() {
     if (!this.isConnected) {
@@ -1543,156 +1593,129 @@ var DeparturesCard = class extends i4 {
     if (card) {
       this.resizes.observe(card);
     }
-    this.markScrollers();
-    this.alignBadgesSoon();
-    if (this.open && !this.shown.has(this.open)) {
+    this.measureSoon();
+    if (this.open && !this.shown.has(this.open) && !this.noticeSets.has(this.open)) {
       this.hideDetails();
     }
   }
   /**
-   * Held to a height, a stop whose later departures scroll gives them a gutter for the scrollbar and room beside it,
-   * and one whose departures fit gives up none. With texts shown in full a narrower row can be a taller one, so rows
-   * judged as they are drawn could keep scrolling only because they already did. Every stop is therefore judged at
-   * its whole width first, and only one that still scrolls is marked. A stop marked can make the next one scroll, as
-   * they share the card's height, so that repeats until no more do.
+   * Measured after every render and every change in the card's size, on the next frame and once however often it is
+   * asked. ha-card draws the slot the content sits in only after this card's update, and until then nothing in it has
+   * a size. A hidden card measures nothing, and measures again when it is shown, as its size changes.
    */
-  markScrollers() {
-    const card = this.renderRoot.querySelector("ha-card");
-    if (!card?.clientWidth) {
-      return;
-    }
-    const scrollers = card.classList.contains("held") ? [...card.querySelectorAll("section > .rows")] : [];
-    const scrolled = scrollers.map((rows) => rows.scrollTop);
-    card.querySelectorAll(".rows.scrolls").forEach((rows) => rows.classList.remove("scrolls"));
-    for (; ; ) {
-      const scrolling = scrollers.filter((rows) => !rows.classList.contains("scrolls") && rows.scrollHeight > rows.clientHeight);
-      if (!scrolling.length) {
-        break;
-      }
-      scrolling.forEach((rows) => rows.classList.add("scrolls"));
-    }
-    scrollers.forEach((rows, index) => {
-      if (rows.scrollTop !== scrolled[index]) {
-        rows.scrollTop = scrolled[index];
-      }
-    });
-  }
-  /**
-   * A stop's later departures get badges as wide as its widest, so their destinations line up, as line names such as
-   * AY907 and SK9709 differ in width. Measured after every render and every change in the card's size, on the next
-   * frame and once however often it is asked. ha-card draws the slot the content sits in only after this card's
-   * update, and until then nothing in it has a size. Measured afresh each time, so the badges can also get narrower.
-   * A hidden card measures nothing and drops its widths, and measures again when it is shown, as its size changes.
-   */
-  alignBadgesSoon() {
+  measureSoon() {
     cancelAnimationFrame(this.frame ?? 0);
     this.frame = requestAnimationFrame(() => {
+      markBar(this, this.renderRoot.querySelector(".look-scroll"));
+      const width = this.renderRoot.querySelector("ha-card")?.offsetWidth ?? 0;
+      if (width > 0 && width < NARROW_PX !== this.narrow) {
+        this.narrow = !this.narrow;
+        return;
+      }
       this.alignBadges();
-      this.markScrollers();
-      this.keepNextDepartures();
       this.fillRows();
     });
   }
   /**
-   * On automatic rows in a sections view, the card takes the whole rows its content needs, or the half rows with
-   * `row_step: half`, so the cards under it stay on the rows, up to the limit of a card that grows up to one. The content is measured to the end of the card's last
-   * part, never by the card's own height, which is at least the rows already taken, and less the room already put under
-   * the title, or above the stops without one, as drawn. The room goes under the title, or without one its upper half
-   * goes above the stops, which are centred. A card held to a height that leaves less than a row over its content
-   * spreads that room the same way. Its stops' box grows to whatever height the card has, so its content ends at the
-   * last stop and the attribution under it instead.
+   * Following its content in a sections view, the card ends on a whole row, so the cards under it stay on the rows. The
+   * room that leaves is under the stops. Held, by rows or a height, it is that tall and its stops scroll.
    */
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
-    const last = card?.querySelector(":scope > .attribution") ?? card?.querySelector(":scope > .sections");
-    const limit = fillLimit(this.config ?? {}, this.layout, this.minimumHeight());
-    const held = !limit && Boolean(heightStyle(this.config ?? {}, this.layout, this.minimumHeight()));
-    if (!card || !last || !card.clientWidth || !limit && !held) {
-      if (this.filled) this.filled = 0;
-      if (this.spare) this.spare = 0;
+    const stops = card?.querySelector(":scope > .stops");
+    if (!card) {
       return;
     }
+    if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "") {
+      card.style.minHeight = "";
+      return;
+    }
+    const box = card.getBoundingClientRect();
     const style = getComputedStyle(card);
-    const title = card.querySelector(":scope > .card-title");
-    const sections = card.querySelector(":scope > .sections");
-    const shown = title ? (parseFloat(getComputedStyle(title).marginBottom) || 0) - TITLE_GAP_PX : sections ? parseFloat(getComputedStyle(sections).marginTop) || 0 : 0;
-    if (held) {
-      const scale = drawnScale(card);
-      const stop = sections?.querySelector(":scope > section:last-of-type") ?? sections;
-      const attribution = card.querySelector(":scope > .attribution");
-      const content2 = ((stop?.getBoundingClientRect().bottom ?? 0) - card.getBoundingClientRect().top) / scale + (attribution ? attribution.getBoundingClientRect().height / scale + (parseFloat(getComputedStyle(attribution).marginTop) || 0) : 0) + (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0) - Math.max(0, shown);
-      const spare2 = heldSpare(card.getBoundingClientRect().height / scale, content2);
-      if (this.filled) this.filled = 0;
-      if (spare2 !== this.spare) this.spare = spare2;
+    if (!stops) {
+      const end = card.lastElementChild?.getBoundingClientRect().bottom ?? box.top;
+      card.style.minHeight = `${filledHeights(end - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX, 0, 0).card}px`;
       return;
     }
-    const content = (last.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / drawnScale(card) + (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0) - Math.max(0, shown);
-    const filled = filledHeight(content, this.config ?? {}, limit);
-    const spare = spareRoom(filled, content);
-    if (filled !== this.filled) this.filled = filled;
-    if (spare !== this.spare) this.spare = spare;
+    const listBox = stops.getBoundingClientRect();
+    const tall = stops.scrollHeight > stops.clientHeight ? stops.scrollHeight : listBox.height;
+    const rest = listBox.top - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX;
+    card.style.minHeight = `${filledHeights(rest, tall, Infinity).card}px`;
   }
   /**
-   * Held to a height, the stops share it, but none is squeezed below its next departure and the first row after it,
-   * however much its notices take. That height comes with the data and the width, so it is measured with the badges.
+   * A stop's later departures get times and badges as wide as its widest, so their lines and destinations line up:
+   * a time with its day in front is wider than one without, and line names such as AY907 and SK9709 differ in width.
+   * Measured afresh each time, so the columns can also get narrower.
    */
-  keepNextDepartures() {
-    const held = !!this.renderRoot.querySelector("ha-card.held");
-    for (const section of this.renderRoot.querySelectorAll("section")) {
-      const rows = section.querySelector(":scope > .rows");
-      const first = rows?.querySelector(".row");
-      if (held && rows && first) {
-        const bottom = section.clientTop + rows.offsetTop + rows.clientTop + first.offsetTop + first.offsetHeight;
-        section.style.minHeight = `${bottom}px`;
-      } else {
-        section.style.removeProperty("min-height");
-      }
-    }
-  }
   alignBadges() {
     for (const rows of this.renderRoot.querySelectorAll(".rows")) {
-      rows.style.removeProperty("--badge-width");
-      const widths = [...rows.querySelectorAll(".badge")].map((badge) => parseFloat(getComputedStyle(badge).width) || 0);
-      const widest = Math.ceil(Math.max(0, ...widths));
-      if (widest > 0) {
-        rows.style.setProperty("--badge-width", `${widest}px`);
+      for (const [part, property] of [
+        [".time", "--time-width"],
+        [".badge", "--badge-width"]
+      ]) {
+        rows.style.removeProperty(property);
+        const widths = [...rows.querySelectorAll(part)].map((each) => parseFloat(getComputedStyle(each).width) || 0);
+        const widest = Math.ceil(Math.max(0, ...widths));
+        if (widest > 0) {
+          rows.style.setProperty(property, `${widest}px`);
+        }
       }
     }
   }
   shouldUpdate(changed) {
     const previous = changed.get("hass");
-    if (changed.has("config") || changed.has("layout") || !this.config || !changed.has("hass") || !previous) {
+    if (changed.size > 1 || !this.config || !changed.has("hass") || !previous) {
       return true;
     }
     return previous.locale !== this.hass?.locale || previous.language !== this.hass?.language || sectionsOf(this.config.entities).some(({ entity }) => previous.states[entity] !== this.hass?.states[entity]);
+  }
+  /**
+   * The title the card shows: its own, nothing for one of spaces, and when left empty the stop's name for one stop or
+   * one list, which then has no heading of its own, or a word for stops.
+   */
+  titleOf(stops) {
+    const title = this.config?.title;
+    if (typeof title === "string" && title !== "") {
+      return title.trim() ? { title } : {};
+    }
+    if (title === "") {
+      return {};
+    }
+    return stops.length === 1 ? { stop: stops[0] } : { title: this.text("common.stops") };
   }
   render() {
     if (!this.hass || !this.config) {
       return A;
     }
     const sections = sectionsOf(this.config.entities);
-    const attributions = [
-      ...new Set(sections.map(({ entity }) => this.hass?.states[entity]?.attributes?.attribution).filter((text) => !!text))
-    ];
-    const height = heightStyle(this.config, this.layout, this.minimumHeight());
-    const attribution = attributions.join(" \xB7 ");
-    const classes = [
-      this.config.full_texts && "full",
-      height && "held",
-      (this.filled || this.spare) && "filled",
-      this.config.title && "titled"
-    ].filter(Boolean).join(" ");
-    const filled = filledStyle(this.config, this.layout, this.minimumHeight(), this.filled);
-    const spare = this.config.title ? this.spare : Math.floor(this.spare / 2);
-    const style = spare ? [filled, `--departures-spare: ${spare}px`].filter(Boolean).join("; ") : filled;
     this.shown.clear();
-    const stops = this.combines ? this.combined(sections) : sections.map((section) => this.section(section));
+    this.noticeSets.clear();
+    const stops = sections.length === 0 ? [] : this.combines ? [this.combined(sections)] : sections.map((section) => this.section(section));
+    const { title, stop } = this.titleOf(stops);
+    const classes = [
+      heightStyle(this.config, this.layout) ? "held" : "follows",
+      this.config.layout === "two_lines" && "two-lines",
+      this.narrow && "narrow",
+      this.panels && "panels",
+      (title || stop) && "titled",
+      stop && "stop-title"
+    ].filter(Boolean).join(" ");
     return b2`
-            <ha-card class=${classes} style=${style}>
-                ${this.config.title ? b2`<h1 class="card-title" title=${this.config.title}>${this.config.title}</h1>` : A}
-                ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : A}
-                <div class="sections">${stops}</div>
-                ${attribution ? b2`<div class="attribution" title=${attribution}>${attribution}</div>` : A}
+            <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
+                ${stop ? b2`<div class="look-header">
+                              <button class="head-open" title=${stop.entity} @click=${() => this.moreInfo(stop.entity)}>
+                                  <span class="look-title" title=${stop.name}>${stop.name}</span>
+                                  ${stop.subtitle ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
+                              </button>
+                              ${this.noticeButton(stop)}
+                          </div>` : title ? b2`<div class="look-header"><span class="look-title" title=${title}>${title}</span></div>` : A}
+                ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : b2`<div class="stops look-scroll">
+                              ${stops.map(
+      (each) => b2`<section class=${this.panels ? "panel" : ""}>
+                                          ${each === stop ? A : this.heading(each)} ${each.body}
+                                      </section>`
+    )}
+                          </div>`}
             </ha-card>
             ${this.details()}
         `;
@@ -1701,53 +1724,106 @@ var DeparturesCard = class extends i4 {
     const entity = this.hass?.states[section.entity];
     const direction = statedDirection(entity);
     const subtitle = section.subtitle || (direction ? this.text(`common.${direction}`) : "");
-    const heading = this.heading(this.stopName(section), subtitle, section.entity);
+    const stop = { name: this.stopName(section), subtitle, entity: section.entity, notices: [] };
     const problem = this.problem(section.entity, false);
     if (problem || !entity) {
-      return b2`<section>${heading}${problem}</section>`;
+      return { ...stop, body: problem ?? b2`` };
     }
-    return this.list(heading, [entity], shownDepartures(section.entity, entity, false), direction === "arrivals");
+    const attribution = this.attributionOf(entity);
+    const notices = this.noticesOf([entity]);
+    const departures = shownDepartures(section.entity, entity, false);
+    return {
+      ...stop,
+      notices,
+      attribution,
+      body: this.list([entity], notices, departures, () => attribution, direction === "arrivals")
+    };
+  }
+  /** A stop's notices, each once, unless they are hidden. */
+  noticesOf(entities) {
+    return this.config?.notices === "hidden" ? [] : [...new Set(entities.flatMap((entity) => stopNotices(entity.attributes.notices)))];
   }
   /**
-   * Every sensor as one list by time, each once however often it is listed. The heading names the stops it shows once
+   * Every sensor as one list by time, each once however often it is listed. It is named by the stops it shows once
    * each, and their direction when they all state the same one; the sections' own subtitles belong to sections. A sensor
    * that can't be shown has a line of its own saying which and why. Rows say which way they go only when both
    * directions are in the list.
    */
   combined(sections) {
     const unique = sections.filter((section, index) => sections.findIndex((other) => other.entity === section.entity) === index);
-    const problems = unique.map((section) => this.problem(section.entity, true));
-    const shown = unique.flatMap((section, index) => {
+    const problems = unique.map((section) => this.problem(section.entity, true)).filter((problem) => problem !== void 0);
+    const shown = unique.flatMap((section) => {
       const entity = this.hass?.states[section.entity];
-      return entity && !problems[index] ? [{ section, entity }] : [];
+      return entity && !this.problem(section.entity, true) ? [{ section, entity }] : [];
     });
     const entities = shown.map(({ entity }) => entity);
     const directions = new Set(entities.map((entity) => statedDirection(entity)));
     const [direction] = directions;
     const subtitle = directions.size === 1 && direction ? this.text(`common.${direction}`) : "";
     const names = [...new Set((shown.length ? shown.map(({ section }) => section) : unique).map((section) => this.stopName(section)))];
-    const heading = this.heading(names.join(", "), subtitle, (shown[0]?.section ?? unique[0]).entity);
-    const departures = shown.flatMap(({ section, entity }) => shownDepartures(section.entity, entity, true));
-    const both = new Set(departures.map((departure) => departure.direction)).size > 1;
+    const stop = { name: names.join(", "), subtitle, entity: (shown[0]?.section ?? unique[0]).entity, notices: [] };
     if (!shown.length) {
-      return b2`<section>${heading}${problems}</section>`;
+      return { ...stop, body: problems };
     }
-    return this.list(b2`${heading}${problems}`, entities, departures, directions.size === 1 && direction === "arrivals", both);
+    const attributions = /* @__PURE__ */ new Map();
+    const departures = shown.flatMap(({ section, entity }) => {
+      const list = shownDepartures(section.entity, entity, true);
+      list.forEach((departure) => attributions.set(departure.key, this.attributionOf(entity)));
+      return list;
+    });
+    const both = new Set(departures.map((departure) => departure.direction)).size > 1;
+    const arrivals = directions.size === 1 && direction === "arrivals";
+    const notices = this.noticesOf(entities);
+    const attribution = [...new Set(entities.map((entity) => this.attributionOf(entity)).filter(Boolean))].join(" \xB7 ") || void 0;
+    return {
+      ...stop,
+      notices,
+      attribution,
+      body: [...problems, this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both)]
+    };
+  }
+  attributionOf(entity) {
+    const attribution = entity.attributes.attribution;
+    return typeof attribution === "string" && attribution.trim() ? attribution : void 0;
   }
   /** A stop's name: the section's own, the sensor's, or its entity id when it has neither. */
   stopName(section) {
     return section.name || this.hass?.states[section.entity]?.attributes?.stop_name || section.entity;
   }
-  heading(name, subtitle, entityId) {
+  /** A stop's heading, which opens its sensor: the first line of its panel, or under the card's own title. */
+  heading(stop) {
     return b2`
-            <button class="heading" title="${entityId}" @click=${() => this.moreInfo(entityId)}>
-                <span class="name" title=${name}>${name}</span>
-                ${subtitle ? b2`<span class="subtitle" title=${subtitle}>${subtitle}</span>` : A}
-            </button>
+            <div class="heading-row">
+                <button class="heading" title="${stop.entity}" @click=${() => this.moreInfo(stop.entity)}>
+                    <span class="name" title=${stop.name}>${stop.name}</span>
+                    ${stop.subtitle ? b2`<span class="subtitle" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
+                </button>
+                ${this.noticeButton(stop)}
+            </div>
         `;
   }
   /**
-   * What is wrong with a sensor the card can't show, or nothing when it can. In one list the heading doesn't name every
+   * With `notices: button`, a stop's notices behind a button at the end of its heading, which opens them in a popup as a
+   * departure's line opens its own. It takes no room of its own, so a notice coming or going never moves the departures.
+   */
+  noticeButton(stop) {
+    if (this.noticeMode !== "button" || !stop.notices.length) {
+      return A;
+    }
+    const key = `notices#${stop.entity}`;
+    this.noticeSets.set(key, { name: stop.name, notices: stop.notices, attribution: stop.attribution });
+    const label = this.text("common.notices");
+    return b2`<button
+            class="notice-button"
+            title=${label}
+            aria-label=${label}
+            @click=${(event) => this.showDetails(key, event.currentTarget)}
+        >
+            <ha-icon icon="mdi:alert-outline"></ha-icon>${stop.notices.length > 1 ? b2`<span>${stop.notices.length}</span>` : A}
+        </button>`;
+  }
+  /**
+   * What is wrong with a sensor the card can't show, or nothing when it can. In one list the title doesn't name every
    * sensor, so an unavailable one is named in its message, as a missing one always is.
    */
   problem(entityId, named) {
@@ -1765,11 +1841,11 @@ var DeparturesCard = class extends i4 {
     return void 0;
   }
   /**
-   * A section's notices, its next departure large and the rest as rows. `mixed` is a list of both directions, where
-   * every departure shows which way it goes.
+   * A stop's notices, its next departure large and the rest as rows. `mixed` is a list of both directions, where every
+   * departure shows which way it goes.
    */
-  list(heading, entities, departures, arrivals, mixed = false) {
-    const notices = this.config?.show_notices === false ? [] : [...new Set(entities.flatMap((entity) => stopNotices(entity.attributes.notices)))];
+  list(entities, notices, departures, attribution, arrivals, mixed = false) {
+    const shownNotices = this.noticeMode === "button" ? [] : notices;
     const { next, rest } = visibleDepartures(
       departures,
       Date.now(),
@@ -1778,30 +1854,23 @@ var DeparturesCard = class extends i4 {
     );
     const keyOf = (departure) => `${entities[0].entity_id}#${departure.key}`;
     for (const departure of next ? [next, ...rest] : rest) {
-      this.shown.set(keyOf(departure), departure);
+      this.shown.set(keyOf(departure), { departure, attribution: attribution(departure) });
     }
     const labels = new Set(rest.filter(shownPlatform).map((departure) => this.platformLabel(departure)));
     return b2`
-            <section>
-                ${heading}
-                ${notices.map(
-      (notice) => b2`<div class="stop-notice" title="${notice}">
-                            <ha-icon icon="mdi:alert-outline"></ha-icon><span>${notice}</span>
-                        </div>`
+            ${shownNotices.map(
+      (notice) => b2`<div class="stop-notice"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${notice}</span></div>`
     )}
-                ${next ? this.next(next, keyOf(next), mixed) : A}
-                ${rest.length ? b2`<div class="rule">${labels.size === 1 ? b2`<span>${[...labels][0]}</span>` : A}</div>
-                              <div
-                                  class="rows ${rest.some((departure) => dayLabel(departure.estimated, Date.now(), this.language(), this.timeZone())) ? "with-days" : ""}"
-                              >
-                                  ${c4(
+            ${next ? this.next(next, keyOf(next), mixed) : A}
+            ${rest.length ? b2`<div class="rule">${labels.size === 1 ? b2`<span>${[...labels][0]}</span>` : A}</div>
+                          <div class="rows">
+                              ${c4(
       rest,
       (departure) => departure.key,
       (departure) => this.row(departure, keyOf(departure), mixed)
     )}
-                              </div>` : A}
-                ${!next && !rest.length ? b2`<div class="message">${this.text(arrivals ? "common.no_arrivals" : "common.no_departures")}</div>` : A}
-            </section>
+                          </div>` : A}
+            ${!next && !rest.length ? b2`<div class="message">${this.text(arrivals ? "common.no_arrivals" : "common.no_departures")}</div>` : A}
         `;
   }
   /**
@@ -1835,7 +1904,7 @@ var DeparturesCard = class extends i4 {
                 @click=${(event) => this.showDetails(key, event.currentTarget)}
             >
                 ${this.end(departure)}
-                <span class="time ${cancelled ? "struck" : ""}">${this.when(cancelled ? departure.scheduled : departure.estimated)}</span>
+                <span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>
                 ${this.badge(departure, "small")}
                 <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, mixed, mixed)}</span>
             </button>
@@ -1868,7 +1937,7 @@ var DeparturesCard = class extends i4 {
   /**
    * Which way a departure goes, in front of its destination or origin: a plane takes off or lands, a train leaves or
    * comes in by a door. Buses and the rest say it only in a list of both directions (`mixed`), by the door too.
-   * The icon also tells of what is in the popup: in the accent colour for a departure with a notice, in green for one
+   * The icon also tells of what is in the popup: in the info colour for a departure with a notice, in green for one
    * that has come in. A departure with a notice and no direction icon gets an info sign instead.
    */
   statusIcon(departure, direction, mixed) {
@@ -1884,17 +1953,35 @@ var DeparturesCard = class extends i4 {
     }
     return tone === "noted" ? b2`<ha-icon class="direction noted" icon="mdi:information-outline" title=${departure.notice ?? ""}></ha-icon>` : A;
   }
-  /** Everything about a departure, in the popup its line opens: what it says in words, its times and where it leaves from. */
+  /**
+   * Everything about a departure, in the popup its line opens: what it says in words, its times, where it leaves from,
+   * and where the data comes from.
+   */
   details() {
     if (!hasPopovers()) {
       return A;
     }
-    const departure = this.open ? this.shown.get(this.open) : void 0;
+    const shown = this.open ? this.shown.get(this.open) : void 0;
+    const notices = this.open ? this.noticeSets.get(this.open) : void 0;
     return b2`<div class="details" popover="auto" @beforetoggle=${this.detailsToggled}>
-            ${departure ? this.detailsOf(departure) : A}
+            ${shown ? this.detailsOf(shown) : notices ? this.noticesPopup(notices) : A}
         </div>`;
   }
-  detailsOf(departure) {
+  /** A stop's notices in full, opened from its heading's button. */
+  noticesPopup({ name, notices, attribution }) {
+    return b2`
+            <div class="details-title">
+                <ha-icon class="notice-icon" icon="mdi:alert-outline"></ha-icon>
+                <span class="headsign">${name}</span>
+                <button class="close" title=${this.text("common.close")} aria-label=${this.text("common.close")} @click=${this.hideDetails}>
+                    <ha-icon icon="mdi:close"></ha-icon>
+                </button>
+            </div>
+            ${notices.map((notice) => b2`<p class="notice-text">${notice}</p>`)}
+            ${attribution ? b2`<div class="attribution">${attribution}</div>` : A}
+        `;
+  }
+  detailsOf({ departure, attribution }) {
     const cancelled = !!departure.cancelled;
     const landed = !cancelled && !!departure.arrived;
     const words = [];
@@ -1924,6 +2011,7 @@ var DeparturesCard = class extends i4 {
                 ${!cancelled && departure.platform ? b2`<dt>${this.platformLabel(departure)}</dt>
                               <dd>${departure.platform}</dd>` : A}
             </dl>
+            ${attribution ? b2`<div class="attribution">${attribution}</div>` : A}
         `;
   }
   /**
@@ -1951,9 +2039,11 @@ var DeparturesCard = class extends i4 {
     }
     const margin = 8;
     const at = line.getBoundingClientRect();
-    const width = Math.min(card.getBoundingClientRect().width - 32, 360);
+    const box = card.getBoundingClientRect();
+    const width = Math.min(box.width - 32, 360);
     popup.style.width = `${width}px`;
-    popup.style.left = `${Math.max(margin, Math.min(at.left, window.innerWidth - width - margin))}px`;
+    const left = box.left + (box.width - width) / 2;
+    popup.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
     const height = popup.offsetHeight;
     const under = at.bottom + 4;
     popup.style.top = `${under + height > window.innerHeight - margin ? Math.max(margin, at.top - height - 4) : under}px`;
@@ -1998,10 +2088,14 @@ var DeparturesCard = class extends i4 {
     };
     return this.text(labels[departure.mode] ?? "common.platform");
   }
-  /** A clock time, with its day in front when it isn't today: "ma 06.15". */
-  when(time) {
+  /**
+   * A clock time, with its day in front when it isn't today: "ma 06.15". A cancelled one has only its time struck
+   * through, as one line over the day's smaller text and the time's would bend at the step between them.
+   */
+  when(time, struck = false) {
     const day = dayLabel(time, Date.now(), this.language(), this.timeZone());
-    return b2`${day ? b2`<span class="day">${day}</span> ` : A}${this.clock(time)}`;
+    const clock2 = struck ? b2`<span class="struck">${this.clock(time)}</span>` : this.clock(time);
+    return b2`${day ? b2`<span class="day">${day}</span> ` : A}${clock2}`;
   }
   timeZone() {
     return this.hass?.locale?.time_zone === "server" ? this.hass.config?.time_zone : void 0;
@@ -2021,74 +2115,169 @@ var DeparturesCard = class extends i4 {
   }
   static get styles() {
     return [
+      lookHeader,
+      lookScroll,
       i`
-                /* The card is the container its sections measure, so two stops sit side by side by the card's own width. A query
-                   measures its content box, 34 px narrower than the card, so 586 px is a card of 620. */
+                /* The card is the container its stops measure, so two sit side by side by the card's own width. */
                 ha-card {
-                    /* ha-card's own transition covers every property, so a change in the rows filled would animate. */
+                    /* ha-card's own transition covers every property, so a change of its height would animate. */
                     transition: none;
-                    container-type: inline-size;
+                    box-sizing: border-box;
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
                     padding: 16px;
+                    container-type: inline-size;
                     font-variant-numeric: tabular-nums;
                 }
 
-                /*
-                 * The heights step in units of 32 px, half a row of a sections view (56 px and an 8 px gap): each later
-                 * departure 32, the title 32 and each stop under another 128. The card ends on a half row or a whole one by
-                 * its content, and fillRows rounds it to whole rows unless row_step is half. The room that leaves goes under
-                 * the title, or without one its upper half goes above the stops.
-                 */
-                .card-title {
-                    margin: 0 0 calc(4px + var(--departures-spare, 0px));
-                    font-size: var(--ha-card-header-font-size, 24px);
-                    font-weight: var(--ha-font-weight-normal, 400);
-                    line-height: 28px;
+                ha-card.narrow {
+                    padding: 12px;
+                    --look-pad: 12px;
                 }
 
-                .sections {
+                /* The stop's name as the title opens its sensor, lit as a row that opens its entity is. It fills the header
+                   row but for the notice button at its end. */
+                .head-open {
+                    position: relative;
+                    isolation: isolate;
+                    flex: 1 1 auto;
+                    align-self: stretch;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    min-width: 0;
+                    padding: 0;
+                    border: none;
+                    background: none;
+                    color: inherit;
+                    font: inherit;
+                    text-align: start;
+                    cursor: pointer;
+                }
+
+                /* A stop's heading in a panel, with the notice button at the far end. */
+                .heading-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    min-width: 0;
+                }
+
+                .heading-row > .heading {
+                    flex: 0 1 auto;
+                }
+
+                /*
+                 * A stop's notices behind a button, in the warning colour of a notice shown in full. 20 px high, as the
+                 * heading's line, so a notice coming or going never moves anything, and with the count when there are
+                 * several.
+                 */
+                .notice-button {
+                    --mdc-icon-size: 16px;
+                    flex: none;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 2px;
+                    height: 20px;
+                    margin-inline-start: auto;
+                    padding: 0 6px;
+                    border: none;
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--warning-color, #ffa600) 16%, transparent);
+                    color: var(--warning-color, #ffa600);
+                    font: inherit;
+                    font-size: 12px;
+                    font-weight: var(--ha-font-weight-bold, 700);
+                    line-height: 16px;
+                    cursor: pointer;
+                }
+
+                .notice-button ha-icon {
+                    display: flex;
+                }
+
+                @media (hover: hover) {
+                    .notice-button:hover {
+                        background: color-mix(in srgb, var(--warning-color, #ffa600) 28%, transparent);
+                    }
+                }
+
+                .notice-button:focus-visible {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
+                }
+
+                .head-sub {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    font-size: 13px;
+                    line-height: 18px;
+                    color: var(--secondary-text-color);
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                /*
+                 * The stops, which scroll as one under the title while the card is held. A lit line reaches 4 px past its
+                 * text at its start, into the card's padding, and the scroller with it, as it clips at its sides too.
+                 */
+                .stops {
+                    flex: 0 1 auto;
+                    min-height: 0;
                     display: grid;
                     grid-template-columns: minmax(0, 1fr);
+                    align-content: start;
+                    /* Room inside the scroller for the light around a line at its start and top, which it would cut off. */
+                    margin-inline-start: -4px;
+                    padding-inline-start: 4px;
+                    margin-top: -4px;
+                    padding-top: 4px;
                 }
 
-                ha-card:not(.titled) > .sections {
-                    margin-top: var(--departures-spare, 0px);
+                /* Held, the stops take the room the title leaves, from nothing, so their content never makes the card taller. */
+                .held > .stops {
+                    flex: 1 1 0;
                 }
 
-                section + section {
-                    border-top: 1px solid var(--divider-color);
-                    margin-top: 18px;
-                    padding-top: 18px;
+                .titled:not(.stop-title) > .stops {
+                    margin-top: 4px;
+                }
+
+                /* Two stops or more are panels, 10 px apart, side by side once the card is 620 px wide. */
+                .panels .stops {
+                    gap: 10px;
                 }
 
                 @container (min-width: 586px) {
-                    .sections:has(section + section) {
+                    .panels .stops:has(.panel + .panel) {
                         grid-template-columns: repeat(2, minmax(0, 1fr));
-                        column-gap: 32px;
-                    }
-
-                    section + section {
-                        border-top: none;
-                        margin-top: 0;
-                        padding-top: 0;
-                    }
-
-                    section:nth-child(2n) {
-                        border-inline-start: 1px solid var(--divider-color);
-                        margin-inline-start: -16px;
-                        padding-inline-start: 16px;
-                    }
-
-                    section:nth-child(n + 3) {
-                        border-top: 1px solid var(--divider-color);
-                        margin-top: 18px;
-                        padding-top: 18px;
                     }
                 }
 
+                /*
+                 * A panel's padding leaves a lit line 4 px from its sides and bottom, and its name as much room under it,
+                 * down to the next departure's lit area, as above it.
+                 */
+                .panel {
+                    padding: 6px 8px 2px;
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                }
+
+                .panel > .next:last-child,
+                .panel > .message:last-child {
+                    margin-bottom: 4px;
+                }
+
                 .heading {
+                    position: relative;
+                    isolation: isolate;
                     display: flex;
                     flex-wrap: wrap;
                     align-items: baseline;
+                    align-self: start;
                     gap: 0 8px;
                     min-width: 0;
                     max-width: 100%;
@@ -2102,34 +2291,39 @@ var DeparturesCard = class extends i4 {
                     cursor: pointer;
                 }
 
+                section {
+                    display: flex;
+                    flex-direction: column;
+                    min-width: 0;
+                }
+
                 .name {
                     font-size: 14px;
                     font-weight: var(--ha-font-weight-medium, 500);
                     overflow-wrap: anywhere;
                 }
 
+                .panel .name {
+                    font-weight: 600;
+                }
+
                 .subtitle,
-                .message,
-                .attribution {
+                .message {
                     color: var(--secondary-text-color);
                 }
 
-                /* A secondary text, cut short unless full_texts asks for it whole. */
+                /* A secondary text, cut short. Its tooltip has it in full. */
                 .subtitle {
                     min-width: 0;
-                    font-size: 14px;
+                    font-size: 13px;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
 
-                .full .subtitle {
-                    white-space: normal;
-                    overflow-wrap: anywhere;
-                }
-
                 .message {
                     padding: 8px 0 4px;
+                    font-size: 13px;
                 }
 
                 /* A departure's line is a button that opens its popup. */
@@ -2153,7 +2347,7 @@ var DeparturesCard = class extends i4 {
                     isolation: isolate;
                 }
 
-                :is(.next, .row)::before {
+                :is(.next, .row, .heading, .head-open)::before {
                     content: "";
                     position: absolute;
                     z-index: -1;
@@ -2165,23 +2359,27 @@ var DeparturesCard = class extends i4 {
                     inset: -4px;
                 }
 
+                .heading::before {
+                    inset: -2px -4px;
+                }
+
                 @media (hover: hover) {
-                    :is(.next, .row):hover::before {
-                        background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+                    :is(.next, .row, .heading, .head-open):hover::before {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     }
                 }
 
-                :is(.next, .row):focus-visible {
+                :is(.next, .row, .heading, .head-open):focus-visible {
                     outline: none;
                 }
 
-                :is(.next, .row):focus-visible::before {
+                :is(.next, .row, .heading, .head-open):focus-visible::before {
                     outline: 2px solid var(--primary-color);
                 }
 
                 /* The next departure is always 44 px: its destination is cut short rather than moved to a line of its own, so
-                   the card's height never comes from what a departure says. */
-                /* As tall with nothing under its destination, which is then centred, so its height doesn't follow its data. */
+                   the card's height never comes from what a departure says. As tall with nothing under its destination,
+                   which is then centred, so its height doesn't follow its data. */
                 .next {
                     display: flex;
                     align-items: center;
@@ -2189,6 +2387,11 @@ var DeparturesCard = class extends i4 {
                     min-height: 44px;
                     margin-top: 10px;
                     padding: 0;
+                }
+
+                /* Under the stop's name as the title, the title row's own room under its text stands for the gap. */
+                .stops > section:first-child > .next:first-child {
+                    margin-top: 2px;
                 }
 
                 .next .countdown {
@@ -2207,7 +2410,7 @@ var DeparturesCard = class extends i4 {
                     line-height: 26px;
                 }
 
-                ha-card:not(.full) :is(.next, .row) .headsign {
+                :is(.next, .row) .headsign {
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
@@ -2251,40 +2454,67 @@ var DeparturesCard = class extends i4 {
                 }
 
                 /*
-                 * With texts shown in full, a destination that doesn't fit beside the rest of its line takes the next line
-                 * whole, and wraps only when it is longer than that. Nothing is measured: the line's end floats at the right
-                 * of the first line and the destination is a block in the text's flow, so it goes under by itself when the
-                 * first line has no room for it.
+                 * On two lines a departure's destination has a line of its own under the rest, the width of the card, so
+                 * every departure is as tall as the next whatever its destination says. The next one's line, its delay and
+                 * gate, and its countdown are on top, with its destination large under them; a later one's time, line and
+                 * end are on top, with its destination small and quiet under its line.
                  */
-                .full .next {
-                    display: flow-root;
-                    line-height: 44px;
+                .two-lines .next {
+                    display: grid;
+                    grid-template-columns: auto minmax(0, 1fr) auto;
+                    grid-template-areas: "badge meta countdown" "headsign headsign headsign";
+                    align-items: center;
+                    gap: 4px 14px;
                 }
 
-                .full .next > * {
-                    line-height: normal;
+                .two-lines .next-text {
+                    display: contents;
                 }
 
-                .full .next .countdown {
-                    float: inline-end;
-                    margin-inline-start: 14px;
-                    line-height: 44px;
+                .two-lines .next .badge {
+                    grid-area: badge;
                 }
 
-                .full .next .badge.large {
-                    display: inline-block;
-                    margin-inline-end: 14px;
-                    vertical-align: middle;
+                .two-lines .next .meta {
+                    grid-area: meta;
+                    min-width: 0;
                 }
 
-                .full .next-text {
-                    display: inline-block;
-                    max-width: 100%;
-                    vertical-align: middle;
+                .two-lines .next .countdown {
+                    grid-area: countdown;
                 }
 
-                .full :is(.next, .row) .headsign {
-                    overflow-wrap: break-word;
+                .two-lines .next .headsign {
+                    grid-area: headsign;
+                }
+
+                .two-lines .row {
+                    display: grid;
+                    grid-template-columns: auto auto minmax(0, 1fr) auto;
+                    grid-template-areas: "time badge . end" ". headsign headsign headsign";
+                    gap: 0 10px;
+                    padding: 5px 0;
+                }
+
+                .two-lines .row .time {
+                    grid-area: time;
+                }
+
+                .two-lines .row .badge {
+                    grid-area: badge;
+                    justify-self: start;
+                }
+
+                .two-lines .row .end {
+                    grid-area: end;
+                    align-self: center;
+                }
+
+                .two-lines .row .headsign {
+                    grid-area: headsign;
+                    font-size: 13px;
+                    line-height: 18px;
+                    color: var(--secondary-text-color);
                 }
 
                 .countdown {
@@ -2303,7 +2533,7 @@ var DeparturesCard = class extends i4 {
                 }
 
                 /* A line known by a long name rather than a number wraps inside its badge at its spaces. A word never splits:
-               the badge is at least as wide as its longest word, as a flight number cut in two reads as another flight. */
+                   the badge is at least as wide as its longest word, as a flight number cut in two reads as another flight. */
                 .badge {
                     flex: none;
                     box-sizing: border-box;
@@ -2390,8 +2620,8 @@ var DeparturesCard = class extends i4 {
                     padding-top: 4px;
                 }
 
-                /* A later departure is always one line, 32 px, with its destination taking the room left and cut short when
-                   it is longer. */
+                /* A later departure is one line, 32 px, with its destination taking the room left and cut short when it is
+                   longer. On two lines it is 48 px. */
                 .row {
                     box-sizing: border-box;
                     display: flex;
@@ -2407,9 +2637,13 @@ var DeparturesCard = class extends i4 {
                     order: 1;
                 }
 
+                /* At least 44 px, and as wide as the widest time in its list, its day included, which alignBadges measures.
+                   Ending at the column's end, so every time is as far from its line and the clock times line up, with a day
+                   standing out in front. */
                 .time {
                     flex: none;
-                    min-width: 44px;
+                    min-width: var(--time-width, 44px);
+                    text-align: end;
                     font-weight: var(--ha-font-weight-bold, 700);
                     white-space: nowrap;
                 }
@@ -2418,41 +2652,14 @@ var DeparturesCard = class extends i4 {
                    smaller text doesn't make its row taller. */
                 .day {
                     line-height: 1;
-                    font-size: 0.75em;
+                    font-size: 11px;
                     font-weight: var(--ha-font-weight-medium, 500);
                     color: var(--secondary-text-color);
-                }
-
-                .rows.with-days .time {
-                    min-width: 72px;
                 }
 
                 .row .headsign {
                     flex: 1 1 auto;
                     min-width: 0;
-                }
-
-                .full .row {
-                    display: flow-root;
-                }
-
-                .full .row .end {
-                    float: inline-end;
-                    margin-inline-start: 10px;
-                    height: 20px;
-                    align-items: center;
-                }
-
-                .full .row :is(.time, .badge) {
-                    display: inline-block;
-                    margin-inline-end: 10px;
-                    vertical-align: top;
-                }
-
-                .full .row .headsign {
-                    display: inline-block;
-                    max-width: 100%;
-                    vertical-align: top;
                 }
 
                 /* A departure's popup, in the top layer over the page, placed by showDetails. */
@@ -2476,10 +2683,10 @@ var DeparturesCard = class extends i4 {
 
                 .details-title {
                     display: flex;
-                    align-items: flex-start;
+                    align-items: center;
                     gap: 8px;
                     margin-bottom: 6px;
-                    font-size: 15px;
+                    font-size: 14px;
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
@@ -2489,11 +2696,17 @@ var DeparturesCard = class extends i4 {
                     overflow-wrap: break-word;
                 }
 
+                /* A round icon button, standing out of the popup's padding by as much as its disc is larger than its icon. */
                 .close {
-                    --mdc-icon-size: 18px;
+                    --mdc-icon-size: 20px;
+                    flex: none;
                     display: flex;
-                    margin: -4px -6px 0 0;
-                    padding: 4px;
+                    align-items: center;
+                    justify-content: center;
+                    width: 32px;
+                    height: 32px;
+                    margin: -6px -6px -6px 0;
+                    padding: 0;
                     border: 0;
                     border-radius: 50%;
                     background: none;
@@ -2501,11 +2714,20 @@ var DeparturesCard = class extends i4 {
                     cursor: pointer;
                 }
 
-                .close:hover,
+                .close ha-icon {
+                    display: flex;
+                }
+
+                @media (hover: hover) {
+                    .close:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                        color: var(--primary-text-color);
+                    }
+                }
+
                 .close:focus-visible {
-                    background: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
-                    color: var(--primary-text-color);
-                    outline: none;
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 1px;
                 }
 
                 .details dl {
@@ -2528,6 +2750,29 @@ var DeparturesCard = class extends i4 {
                     vertical-align: -2px;
                 }
 
+                /* Where the data comes from, as its terms ask, under what it says. */
+                .notice-icon {
+                    --mdc-icon-size: 18px;
+                    display: flex;
+                    flex: none;
+                    color: var(--warning-color, #ffa600);
+                }
+
+                .notice-text {
+                    margin: 0 0 6px;
+                    font-size: 13px;
+                    line-height: 18px;
+                    overflow-wrap: anywhere;
+                }
+
+                .details .attribution {
+                    margin-top: 8px;
+                    font-size: 11px;
+                    line-height: 15px;
+                    color: var(--secondary-text-color);
+                    overflow-wrap: anywhere;
+                }
+
                 .late,
                 .early,
                 .on-time {
@@ -2535,7 +2780,7 @@ var DeparturesCard = class extends i4 {
                 }
 
                 .on-time {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                 }
 
                 .row.cancelled .headsign,
@@ -2558,25 +2803,26 @@ var DeparturesCard = class extends i4 {
 
                 /* One that has come in is good news, not a problem, so not in a notice's red. */
                 .arrived {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
-                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. */
+                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. Lowered a pixel,
+                   its middle meets the middle of the capitals beside it, in Roboto and Manrope alike. */
                 .direction {
                     --mdc-icon-size: 17px;
                     width: 17px;
                     height: 17px;
                     display: inline-flex;
-                    vertical-align: -3px;
+                    vertical-align: -1px;
                     margin-inline-end: 4px;
                     color: var(--secondary-text-color);
                 }
 
-                /* A departure with a notice in its popup, and one that has come in. */
+                /* A departure with a notice in its popup is information, not a choice, so not in the primary colour. */
                 .direction.noted,
                 .noted {
-                    color: var(--primary-color);
+                    color: var(--info-color, #039be5);
                 }
 
                 .noted {
@@ -2584,7 +2830,7 @@ var DeparturesCard = class extends i4 {
                 }
 
                 .direction.landed {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                 }
 
                 .next .direction {
@@ -2602,26 +2848,26 @@ var DeparturesCard = class extends i4 {
                     width: 14px;
                     height: 14px;
                     display: inline-flex;
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                 }
 
                 .late {
-                    color: var(--warning-color, #b45309);
+                    color: var(--warning-color, #ffa600);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
                 .early {
-                    color: var(--success-color, #2e7d32);
+                    color: var(--success-color, #43a047);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
                 .alert {
-                    color: var(--error-color, #c62828);
+                    color: var(--error-color, #db4437);
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
-                /* A notice for the whole stop, such as track works, takes one line, 32 px with its margin, cut short unless
-                   full_texts asks for it whole. Its tooltip has it in full. */
+                /* A notice for the whole stop, such as track works, is shown whole, however many lines it takes: it is what
+                   a rider most needs to read. */
                 .stop-notice {
                     display: flex;
                     align-items: flex-start;
@@ -2632,18 +2878,11 @@ var DeparturesCard = class extends i4 {
                     font-size: 13px;
                     line-height: 20px;
                     color: var(--primary-text-color);
-                    background: rgba(var(--rgb-warning-color, 255, 166, 0), 0.12);
+                    background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
                 }
 
                 .stop-notice span {
                     min-width: 0;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .full .stop-notice span {
-                    white-space: normal;
                     overflow-wrap: anywhere;
                 }
 
@@ -2656,114 +2895,19 @@ var DeparturesCard = class extends i4 {
                     width: 16px;
                     height: 16px;
                     margin-top: 1px;
-                    color: var(--warning-color, #b45309);
+                    color: var(--warning-color, #ffa600);
                 }
 
-                .attribution {
-                    margin-top: 12px;
-                    font-size: 11px;
-                    line-height: 15px;
-                    text-align: end;
-                }
-
-                /*
-             * Held to a height, the card is a column whose title and attribution stay put. The stops share what is left
-             * as rows of their grid, each a column of its own whose heading, notices and next departure stay put while
-             * only its later departures scroll. A stop's measured minimum keeps those and one row in view.
-             */
-                ha-card.held {
-                    box-sizing: border-box;
-                    display: flex;
-                    flex-direction: column;
-                    overflow: hidden;
-                }
-
-                .held .card-title,
-                .held .attribution {
-                    flex: none;
-                }
-
-                /* Held, the title and the attribution keep to one line, cut short when longer, so the minimum holds at any width. */
-                .held:not(.full) .card-title,
-                .held:not(.full) .attribution {
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                /* The stops are clipped by height only, as a lit line reaches past their sides. */
-                .held .sections {
-                    flex: 1 1 auto;
-                    min-height: 0;
-                    overflow-y: clip;
-                    align-content: start;
-                }
-
-                /* Filling its rows up to a limit, or held with less than a row to spare, the stops shrink but never grow, as
-                   the room left over goes under the title and fillRows would otherwise measure it as content, keeping the
-                   card from ever shrinking. */
-                .held.filled .sections {
-                    flex-grow: 0;
-                }
-
-                .held section {
-                    position: relative;
-                    box-sizing: border-box;
-                    display: flex;
-                    flex-direction: column;
-                    min-height: 0;
-                    overflow-y: clip;
-                }
-
-                /* A stop without later departures has nothing to scroll and keeps its height. */
-                .held section:not(:has(> .rows)) {
-                    min-height: auto;
-                    overflow: visible;
-                }
-
-                /* Nothing in a stop shrinks. */
-                .held section > * {
-                    flex: none;
-                }
-
+                /* Held, the stops' headings keep to one line too, cut short when they don't fit, so the least rows hold. */
                 .held .heading {
-                    align-self: flex-start;
-                }
-
-                /* Held, a stop's heading keeps to one line too, its name and subtitle cut short when they don't fit. */
-                .held:not(.full) .heading {
                     flex-wrap: nowrap;
                 }
 
-                .held:not(.full) .name {
+                .held .name {
                     min-width: 0;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
-                }
-
-                /* Inside the card, as a held stop clips what is drawn outside it. */
-                .heading:focus-visible {
-                    outline: 2px solid var(--primary-color);
-                    outline-offset: -2px;
-                }
-
-                /* A scroller clips at its sides too, so it is 4 px wider each way, for a lit line. */
-                .held section > .rows {
-                    margin-inline: -4px;
-                    padding-inline: 4px;
-                    position: relative;
-                    flex: 1 1 auto;
-                    min-height: 0;
-                    overflow-y: auto;
-                    scrollbar-width: thin;
-                }
-
-                /* Room between the rows and the scrollbar, and the scrollbar's gutter, only for a stop whose rows scroll, which
-                   markScrollers marks. */
-                .held section > .rows.scrolls {
-                    padding-inline-end: 8px;
-                    scrollbar-gutter: stable;
                 }
             `,
       fadeStyles
@@ -2781,10 +2925,7 @@ __decorateClass([
 ], DeparturesCard.prototype, "config", 2);
 __decorateClass([
   r5()
-], DeparturesCard.prototype, "filled", 2);
-__decorateClass([
-  r5()
-], DeparturesCard.prototype, "spare", 2);
+], DeparturesCard.prototype, "narrow", 2);
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "open", 2);

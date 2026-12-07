@@ -1,6 +1,5 @@
 import type { LovelaceCardConfig } from "./hass";
-import type { ScrollIndicatorConfig } from "./fade";
-import type { RowStepConfig } from "./rows";
+import type { SizeConfig } from "./list-size";
 
 /** One section of the card: a departures sensor, and how its heading reads. */
 export interface SectionConfig {
@@ -11,26 +10,30 @@ export interface SectionConfig {
     subtitle?: string;
 }
 
-export interface DeparturesCardConfig extends LovelaceCardConfig, RowStepConfig, ScrollIndicatorConfig {
+export interface DeparturesCardConfig extends LovelaceCardConfig, SizeConfig {
     /** Departures sensors, each a section of its own: an entity id, or one with its heading. */
     entities: Array<string | SectionConfig>;
-    /** Shown at the top of the card. */
+    /** The card's title. Left empty, the stop's name for one stop or one list, otherwise a word for stops. A space is none. */
     title?: string;
     /** How many departures each section shows: the next one large and the rest below it. */
     departures?: number;
     /** Cancelled departures stay in the list, struck through, unless this is false. */
     show_cancelled?: boolean;
-    /** The stop's notices, such as track works, are shown under its name unless this is false. */
-    show_notices?: boolean;
-    /** Every text the card would cut short wraps instead. */
-    full_texts?: boolean;
+    /** The stop's notices, such as track works: in full under its name, behind a button at its end, or not at all. */
+    notices?: NoticeMode;
+    /** A departure on one line, its destination cut short when it doesn't fit, or on two with its destination under the rest. */
+    layout?: Layout;
     /** All the sensors as one list by time instead of a section each, such as an airport's departures and arrivals. */
     combine?: boolean;
-    /** The size set in a sections view's layout tab. Its columns decide whether the least height counts stops side by side. */
-    grid_options?: { rows?: unknown; columns?: unknown };
-    /** The older form of `grid_options`, in thirds of its columns. */
-    layout_options?: { grid_rows?: unknown; grid_columns?: unknown };
+    /** Hides the stops' scrollbar in a card held to a height. They still fade at the edge where they run on. */
+    hide_scrollbar?: boolean;
 }
+
+export const LAYOUTS = ["one_line", "two_lines"] as const;
+type Layout = (typeof LAYOUTS)[number];
+
+export const NOTICE_MODES = ["shown", "button", "hidden"] as const;
+export type NoticeMode = (typeof NOTICE_MODES)[number];
 
 /** Which way a sensor's list goes. A sensor that doesn't say is departures. */
 export type Direction = "departures" | "arrivals";
