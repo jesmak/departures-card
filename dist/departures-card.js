@@ -830,6 +830,7 @@ var en_default = {
     description: "The next departures from stops, railway stations, airports and harbours",
     invalid_configuration: "Invalid configuration. Add at least one departures sensor.",
     invalid_title: "Invalid title. It must be text.",
+    invalid_icon: "Invalid icon. It must be text, such as mdi:bus.",
     invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
     invalid_layout: "Invalid layout. It must be one_line or two_lines.",
@@ -868,6 +869,7 @@ var en_default = {
   },
   editor: {
     title: "Title",
+    icon: "Icon",
     title_helper: "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",
     entities: "Stops",
     entities_helper: "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",
@@ -900,6 +902,7 @@ var fi_default = {
     description: "Seuraavat l\xE4hd\xF6t pys\xE4keilt\xE4, rautatieasemilta, lentoasemilta ja satamista",
     invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi pys\xE4kkianturi.",
     invalid_title: "Virheellinen otsikko (title). Sen on oltava teksti\xE4.",
+    invalid_icon: "Virheellinen kuvake (icon). Sen on oltava teksti\xE4, esimerkiksi mdi:bus.",
     invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. README kertoo lis\xE4\xE4 p\xE4ivitt\xE4misest\xE4.",
     invalid_layout: "Virheellinen asettelu (layout). Sen on oltava one_line tai two_lines.",
@@ -938,6 +941,7 @@ var fi_default = {
   },
   editor: {
     title: "Otsikko",
+    icon: "Kuvake",
     title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 k\xE4ytet\xE4\xE4n pys\xE4kin nime\xE4, kun vain yksi anturi on lis\xE4tty kortille. Otsikko on Pys\xE4kit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sis\xE4ll\xF6ksi v\xE4lily\xF6nti.",
     entities: "Pys\xE4kit",
     entities_helper: "Pys\xE4kkianturit, kukin omana osionaan tai kaikki yhten\xE4 listana. Kadun molemmat puolet mahtuvat samaan korttiin.",
@@ -1012,6 +1016,7 @@ var DEFAULTS = {
 function stopsSchema(hass, text) {
   return [
     { name: "title", selector: { text: {} } },
+    { name: "icon", selector: { icon: {} } },
     {
       name: "entities",
       required: true,
@@ -1071,8 +1076,10 @@ function compactSections(sections) {
 function configFromForm(value) {
   const config = { ...value };
   config.entities = compactSections(config.entities ?? []);
-  if (!config.title) {
-    delete config.title;
+  for (const key of ["title", "icon"]) {
+    if (!config[key]) {
+      delete config[key];
+    }
   }
   for (const [key, defaultValue] of Object.entries(DEFAULTS)) {
     if (config[key] === defaultValue || config[key] === void 0 || config[key] === null || config[key] === "") {
@@ -1445,7 +1452,7 @@ function hasPopovers() {
 function shownPlatform(departure) {
   return departure.cancelled ? void 0 : departure.platform || void 0;
 }
-var DOORS = { departing: "mdi:location-exit", arriving: "mdi:location-enter" };
+var DOORS = { departing: "mdi:arrow-up-circle-outline", arriving: "mdi:arrow-down-circle-outline" };
 var DIRECTION_ICONS = {
   plane: { departing: "mdi:airplane-takeoff", arriving: "mdi:airplane-landing" },
   train: DOORS
@@ -1510,6 +1517,9 @@ var DeparturesCard = class extends i4 {
     if (config.title != null && typeof config.title !== "string") {
       throw new Error(translate(browserLanguage(), "common.invalid_title"));
     }
+    if (config.icon != null && typeof config.icon !== "string") {
+      throw new Error(translate(browserLanguage(), "common.invalid_icon"));
+    }
     if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
       throw new Error(translate(browserLanguage(), "common.invalid_departures"));
     }
@@ -1558,7 +1568,7 @@ var DeparturesCard = class extends i4 {
     const rows = this.config.departures ?? DEFAULT_DEPARTURES;
     const stops = this.combines ? 1 : Math.max(1, sectionsOf(this.config.entities).length);
     const two = this.config.layout === "two_lines";
-    const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 16 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
+    const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 10 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
     return Math.ceil((32 + 40 + stops * stop) / 50);
   }
   /**
@@ -1692,23 +1702,27 @@ var DeparturesCard = class extends i4 {
     this.noticeSets.clear();
     const stops = sections.length === 0 ? [] : this.combines ? [this.combined(sections)] : sections.map((section) => this.section(section));
     const { title, stop } = this.titleOf(stops);
+    const header = !stop && (title || this.config.icon) ? title ?? "" : void 0;
     const classes = [
       heightStyle(this.config, this.layout) ? "held" : "follows",
       this.config.layout === "two_lines" && "two-lines",
       this.narrow && "narrow",
       this.panels && "panels",
-      (title || stop) && "titled",
+      (header !== void 0 || stop) && "titled",
       stop && "stop-title"
     ].filter(Boolean).join(" ");
     return b2`
             <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
                 ${stop ? b2`<div class="look-header">
-                              <button class="head-open" title=${stop.entity} @click=${() => this.moreInfo(stop.entity)}>
+                              ${this.headerIcon()}
+                              <div class="head-text">
                                   <span class="look-title" title=${stop.name}>${stop.name}</span>
                                   ${stop.subtitle ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
-                              </button>
+                              </div>
                               ${this.noticeButton(stop)}
-                          </div>` : title ? b2`<div class="look-header"><span class="look-title" title=${title}>${title}</span></div>` : A}
+                          </div>` : header !== void 0 ? b2`<div class="look-header">
+                                ${this.headerIcon()}<span class="look-title" title=${header}>${header}</span>
+                            </div>` : A}
                 ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : b2`<div class="stops look-scroll">
                               ${stops.map(
       (each) => b2`<section class=${this.panels ? "panel" : ""}>
@@ -1790,14 +1804,19 @@ var DeparturesCard = class extends i4 {
   stopName(section) {
     return section.name || this.hass?.states[section.entity]?.attributes?.stop_name || section.entity;
   }
-  /** A stop's heading, which opens its sensor: the first line of its panel, or under the card's own title. */
+  /** The icon before the title, in the header row whenever there is one, and alone in it when the card has no title. */
+  headerIcon() {
+    const icon = this.config?.icon;
+    return icon ? b2`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : A;
+  }
+  /** A stop's heading, which names it and opens nothing: the first line of its panel, or under the card's own title. */
   heading(stop) {
     return b2`
             <div class="heading-row">
-                <button class="heading" title="${stop.entity}" @click=${() => this.moreInfo(stop.entity)}>
+                <div class="heading">
                     <span class="name" title=${stop.name}>${stop.name}</span>
                     ${stop.subtitle ? b2`<span class="subtitle" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
-                </button>
+                </div>
                 ${this.noticeButton(stop)}
             </div>
         `;
@@ -1936,7 +1955,7 @@ var DeparturesCard = class extends i4 {
   }
   /**
    * Which way a departure goes, in front of its destination or origin: a plane takes off or lands, a train leaves or
-   * comes in by a door. Buses and the rest say it only in a list of both directions (`mixed`), by the door too.
+   * comes in by its arrow. Buses and the rest say it only in a list of both directions (`mixed`), by the arrow too.
    * The icon also tells of what is in the popup: in the info colour for a departure with a notice, in green for one
    * that has come in. A departure with a notice and no direction icon gets an info sign instead.
    */
@@ -2042,7 +2061,8 @@ var DeparturesCard = class extends i4 {
     const box = card.getBoundingClientRect();
     const width = Math.min(box.width - 32, 360);
     popup.style.width = `${width}px`;
-    const left = box.left + (box.width - width) / 2;
+    const side = this.panels && line.closest("section.panel")?.getBoundingClientRect() || box;
+    const left = side.left + (side.width - width) / 2;
     popup.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
     const height = popup.offsetHeight;
     const under = at.bottom + 4;
@@ -2103,9 +2123,6 @@ var DeparturesCard = class extends i4 {
   clock(time) {
     return clock(time, this.language(), this.timeZone());
   }
-  moreInfo(entityId) {
-    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
-  }
   /** A text in the viewer's language, with `{name}` in it replaced, so a translation can put the value where it reads right. */
   text(key, values = {}) {
     return translate(this.language(), key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
@@ -2136,24 +2153,13 @@ var DeparturesCard = class extends i4 {
                     --look-pad: 12px;
                 }
 
-                /* The stop's name as the title opens its sensor, lit as a row that opens its entity is. It fills the header
-                   row but for the notice button at its end. */
-                .head-open {
-                    position: relative;
-                    isolation: isolate;
+                /* The stop's name and subtitle as the title fill the header row but for the notice button at its end. */
+                .head-text {
                     flex: 1 1 auto;
-                    align-self: stretch;
                     display: flex;
                     align-items: center;
                     gap: 8px;
                     min-width: 0;
-                    padding: 0;
-                    border: none;
-                    background: none;
-                    color: inherit;
-                    font: inherit;
-                    text-align: start;
-                    cursor: pointer;
                 }
 
                 /* A stop's heading in a panel, with the notice button at the far end. */
@@ -2245,6 +2251,17 @@ var DeparturesCard = class extends i4 {
                     margin-top: 4px;
                 }
 
+                /* Panels start right under the title row, whose own room under its text stands for the gap, and a panel's
+                   next departure 8 px under its heading. A panel then takes 32 px more than a stop under its name as the
+                   title, so the card ends on a sections view's row every two departures. */
+                .titled.panels > .stops {
+                    margin-top: -4px;
+                }
+
+                .panels section > .heading-row + .next {
+                    margin-top: 8px;
+                }
+
                 /* Two stops or more are panels, 10 px apart, side by side once the card is 620 px wide. */
                 .panels .stops {
                     gap: 10px;
@@ -2272,8 +2289,6 @@ var DeparturesCard = class extends i4 {
                 }
 
                 .heading {
-                    position: relative;
-                    isolation: isolate;
                     display: flex;
                     flex-wrap: wrap;
                     align-items: baseline;
@@ -2281,14 +2296,7 @@ var DeparturesCard = class extends i4 {
                     gap: 0 8px;
                     min-width: 0;
                     max-width: 100%;
-                    padding: 0;
-                    border: none;
-                    background: none;
-                    color: inherit;
-                    font: inherit;
                     line-height: 20px;
-                    text-align: start;
-                    cursor: pointer;
                 }
 
                 section {
@@ -2347,7 +2355,7 @@ var DeparturesCard = class extends i4 {
                     isolation: isolate;
                 }
 
-                :is(.next, .row, .heading, .head-open)::before {
+                :is(.next, .row)::before {
                     content: "";
                     position: absolute;
                     z-index: -1;
@@ -2355,43 +2363,59 @@ var DeparturesCard = class extends i4 {
                     border-radius: 8px;
                 }
 
+                /* 2 px above and below the next departure, so its light stays off the title row, and 4 px at its sides as a
+                   later row's. */
                 .next::before {
-                    inset: -4px;
-                }
-
-                .heading::before {
                     inset: -2px -4px;
                 }
 
+                /* In the narrow card's 12 px padding the stops keep 6 px before the scrollbar, as in the look's 16 px, so the
+                   lit area reaches 4 px past a line's end as past its start and still stops 2 px short of the bar. The title
+                   row ends as far in, so its subtitle stays over the times. */
+                .narrow .stops {
+                    padding-inline-end: 6px;
+                }
+
+                .narrow .look-header {
+                    padding-inline-end: 2px;
+                }
+
+                /* The stops reach 4 px up into the title row for the next departure's lit area, so the bar starts where
+                   their content does, level with a panel's top edge. */
+                .stops::-webkit-scrollbar-track {
+                    margin-top: 4px;
+                }
+
                 @media (hover: hover) {
-                    :is(.next, .row, .heading, .head-open):hover::before {
+                    :is(.next, .row):hover::before {
                         background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     }
                 }
 
-                :is(.next, .row, .heading, .head-open):focus-visible {
+                :is(.next, .row):focus-visible {
                     outline: none;
                 }
 
-                :is(.next, .row, .heading, .head-open):focus-visible::before {
+                :is(.next, .row):focus-visible::before {
                     outline: 2px solid var(--primary-color);
                 }
 
-                /* The next departure is always 44 px: its destination is cut short rather than moved to a line of its own, so
+                /* The next departure is always 40 px: its destination is cut short rather than moved to a line of its own, so
                    the card's height never comes from what a departure says. As tall with nothing under its destination,
                    which is then centred, so its height doesn't follow its data. */
                 .next {
                     display: flex;
                     align-items: center;
                     gap: 14px;
-                    min-height: 44px;
-                    margin-top: 10px;
+                    min-height: 40px;
+                    margin-top: 14px;
                     padding: 0;
                 }
 
-                /* Under the stop's name as the title, the title row's own room under its text stands for the gap. */
+                /* Under the stop's name as the title, the title row's own room under its text stands for most of the gap. The
+                   rest keeps the next departure's lit area 2 px off the title row and its icon. */
                 .stops > section:first-child > .next:first-child {
-                    margin-top: 2px;
+                    margin-top: 4px;
                 }
 
                 .next .countdown {
@@ -2405,9 +2429,9 @@ var DeparturesCard = class extends i4 {
 
                 .next .headsign {
                     display: block;
-                    font-size: 20px;
+                    font-size: 18px;
                     font-weight: var(--ha-font-weight-medium, 500);
-                    line-height: 26px;
+                    line-height: 22px;
                 }
 
                 :is(.next, .row) .headsign {
@@ -2465,6 +2489,7 @@ var DeparturesCard = class extends i4 {
                     grid-template-areas: "badge meta countdown" "headsign headsign headsign";
                     align-items: center;
                     gap: 4px 14px;
+                    min-height: 64px;
                 }
 
                 .two-lines .next-text {
@@ -2580,9 +2605,10 @@ var DeparturesCard = class extends i4 {
                 }
 
                 .badge.large {
-                    padding: 6px 10px;
-                    border-radius: 10px;
-                    font-size: 18px;
+                    padding: 4px 9px;
+                    border-radius: 9px;
+                    font-size: 17px;
+                    line-height: 24px;
                 }
 
                 .badge.small {
@@ -2603,7 +2629,7 @@ var DeparturesCard = class extends i4 {
                     align-items: center;
                     gap: 8px;
                     height: 1px;
-                    margin-top: 12px;
+                    margin-top: 8px;
                     font-size: 11px;
                     line-height: 1;
                     color: var(--secondary-text-color);
@@ -2616,8 +2642,10 @@ var DeparturesCard = class extends i4 {
                     background: var(--divider-color);
                 }
 
+                /* The next departure, the divider and this padding take 53 px, and with the stop's name as the title, the
+                   card's padding and its title row it ends on a sections view's row every two departures, at any width. */
                 .rows {
-                    padding-top: 4px;
+                    padding-top: 1px;
                 }
 
                 /* A later departure is one line, 32 px, with its destination taking the room left and cut short when it is
@@ -2807,14 +2835,19 @@ var DeparturesCard = class extends i4 {
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
-                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. Lowered a pixel,
-                   its middle meets the middle of the capitals beside it, in Roboto and Manrope alike. */
+                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. Centred on the
+                   capitals by the font's own measure, which in a row is also the badge's and the row's centre: middle puts
+                   it on the lowercase letters, and the offset lifts it by half the difference. With 2 px of it above and
+                   below left out of the line, a row with one is as tall as one without, on two lines too. */
                 .direction {
                     --mdc-icon-size: 17px;
+                    position: relative;
+                    top: calc(0.5ex - 0.5cap);
                     width: 17px;
                     height: 17px;
                     display: inline-flex;
-                    vertical-align: -1px;
+                    vertical-align: middle;
+                    margin-block: -2px;
                     margin-inline-end: 4px;
                     color: var(--secondary-text-color);
                 }
@@ -2833,7 +2866,10 @@ var DeparturesCard = class extends i4 {
                     color: var(--success-color, #43a047);
                 }
 
+                /* MDI leaves a margin inside an icon's box, at this size about a pixel more than the text or icon under it
+                   has, so the icon starts a pixel early and its drawing lines up with the line under it. */
                 .next .direction {
+                    margin-inline-start: -1px;
                     --mdc-icon-size: 21px;
                     width: 21px;
                     height: 21px;

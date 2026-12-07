@@ -30,6 +30,7 @@ const DEFAULTS: Record<string, unknown> = {
 function stopsSchema(hass: HomeAssistant, text: (key: string) => string) {
     return [
         { name: "title", selector: { text: {} } },
+        { name: "icon", selector: { icon: {} } },
         {
             name: "entities",
             required: true,
@@ -99,8 +100,10 @@ export function compactSections(sections: SectionConfig[]): Array<string | Secti
 export function configFromForm(value: DeparturesCardConfig): DeparturesCardConfig {
     const config: DeparturesCardConfig = { ...value };
     config.entities = compactSections((config.entities ?? []) as SectionConfig[]);
-    if (!config.title) {
-        delete config.title;
+    for (const key of ["title", "icon"] as const) {
+        if (!config[key]) {
+            delete config[key];
+        }
     }
     // The defaults are shown in the form but left out of the configuration.
     for (const [key, defaultValue] of Object.entries(DEFAULTS)) {

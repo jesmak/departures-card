@@ -59,8 +59,9 @@ function shownPlatform(departure: ShownDeparture): string | undefined {
     return departure.cancelled ? undefined : departure.platform || undefined;
 }
 
-/** Leaving or coming in by a door, for a mode with no icons of its own: no icon shows a train or a ship arriving. */
-const DOORS = { departing: "mdi:location-exit", arriving: "mdi:location-enter" };
+/** An arrow up for leaving and down for coming in, for a mode with no icons of its own: no icon shows a train or a ship
+ * arriving. One shape both ways, so a column of them stays straight, as a pair of mirrored shapes doesn't. */
+const DOORS = { departing: "mdi:arrow-up-circle-outline", arriving: "mdi:arrow-down-circle-outline" };
 
 /** The icons that show which way a departure goes, for the modes that always show it. */
 const DIRECTION_ICONS: Record<string, { departing: string; arriving: string }> = {
@@ -170,6 +171,9 @@ export class DeparturesCard extends LitElement {
         if (config.title != null && typeof config.title !== "string") {
             throw new Error(translate(browserLanguage(), "common.invalid_title"));
         }
+        if (config.icon != null && typeof config.icon !== "string") {
+            throw new Error(translate(browserLanguage(), "common.invalid_icon"));
+        }
         // An empty `departures:` in YAML is null, the default as a missing one is.
         if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
             throw new Error(translate(browserLanguage(), "common.invalid_departures"));
@@ -224,7 +228,7 @@ export class DeparturesCard extends LitElement {
         const rows = this.config.departures ?? DEFAULT_DEPARTURES;
         const stops = this.combines ? 1 : Math.max(1, sectionsOf(this.config.entities).length);
         const two = this.config.layout === "two_lines";
-        const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 16 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
+        const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 10 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
         return Math.ceil((32 + 40 + stops * stop) / 50);
     }
 
@@ -384,12 +388,14 @@ export class DeparturesCard extends LitElement {
         const stops =
             sections.length === 0 ? [] : this.combines ? [this.combined(sections)] : sections.map((section) => this.section(section));
         const { title, stop } = this.titleOf(stops);
+        // An icon of the card's own keeps its header without a title.
+        const header = !stop && (title || this.config.icon) ? (title ?? "") : undefined;
         const classes = [
             heightStyle(this.config, this.layout) ? "held" : "follows",
             this.config.layout === "two_lines" && "two-lines",
             this.narrow && "narrow",
             this.panels && "panels",
-            (title || stop) && "titled",
+            (header !== undefined || stop) && "titled",
             stop && "stop-title",
         ]
             .filter(Boolean)
@@ -399,14 +405,17 @@ export class DeparturesCard extends LitElement {
                 ${
                     stop
                         ? html`<div class="look-header">
-                              <button class="head-open" title=${stop.entity} @click=${() => this.moreInfo(stop.entity)}>
+                              ${this.headerIcon()}
+                              <div class="head-text">
                                   <span class="look-title" title=${stop.name}>${stop.name}</span>
                                   ${stop.subtitle ? html`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
-                              </button>
+                              </div>
                               ${this.noticeButton(stop)}
                           </div>`
-                        : title
-                          ? html`<div class="look-header"><span class="look-title" title=${title}>${title}</span></div>`
+                        : header !== undefined
+                          ? html`<div class="look-header">
+                                ${this.headerIcon()}<span class="look-title" title=${header}>${header}</span>
+                            </div>`
                           : nothing
                 }
                 ${
@@ -502,14 +511,20 @@ export class DeparturesCard extends LitElement {
         return section.name || (this.hass?.states[section.entity]?.attributes?.stop_name as string | undefined) || section.entity;
     }
 
-    /** A stop's heading, which opens its sensor: the first line of its panel, or under the card's own title. */
+    /** The icon before the title, in the header row whenever there is one, and alone in it when the card has no title. */
+    private headerIcon(): TemplateResult | typeof nothing {
+        const icon = this.config?.icon;
+        return icon ? html`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : nothing;
+    }
+
+    /** A stop's heading, which names it and opens nothing: the first line of its panel, or under the card's own title. */
     private heading(stop: Stop): TemplateResult {
         return html`
             <div class="heading-row">
-                <button class="heading" title="${stop.entity}" @click=${() => this.moreInfo(stop.entity)}>
+                <div class="heading">
                     <span class="name" title=${stop.name}>${stop.name}</span>
                     ${stop.subtitle ? html`<span class="subtitle" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
-                </button>
+                </div>
                 ${this.noticeButton(stop)}
             </div>
         `;
@@ -685,7 +700,7 @@ export class DeparturesCard extends LitElement {
 
     /**
      * Which way a departure goes, in front of its destination or origin: a plane takes off or lands, a train leaves or
-     * comes in by a door. Buses and the rest say it only in a list of both directions (`mixed`), by the door too.
+     * comes in by its arrow. Buses and the rest say it only in a list of both directions (`mixed`), by the arrow too.
      * The icon also tells of what is in the popup: in the info colour for a departure with a notice, in green for one
      * that has come in. A departure with a notice and no direction icon gets an info sign instead.
      */
@@ -810,8 +825,9 @@ export class DeparturesCard extends LitElement {
         const box = card.getBoundingClientRect();
         const width = Math.min(box.width - 32, 360);
         popup.style.width = `${width}px`;
-        // Centred on the card, and kept on the screen.
-        const left = box.left + (box.width - width) / 2;
+        // Centred on the panel it was opened from, or on the card without panels, and kept on the screen.
+        const side = (this.panels && line.closest("section.panel")?.getBoundingClientRect()) || box;
+        const left = side.left + (side.width - width) / 2;
         popup.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
         const height = popup.offsetHeight;
         const under = at.bottom + 4;
@@ -898,10 +914,6 @@ export class DeparturesCard extends LitElement {
         return clock(time, this.language(), this.timeZone());
     }
 
-    private moreInfo(entityId: string): void {
-        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
-    }
-
     /** A text in the viewer's language, with `{name}` in it replaced, so a translation can put the value where it reads right. */
     private text(key: string, values: Record<string, string> = {}): string {
         return translate(this.language(), key).replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
@@ -934,24 +946,13 @@ export class DeparturesCard extends LitElement {
                     --look-pad: 12px;
                 }
 
-                /* The stop's name as the title opens its sensor, lit as a row that opens its entity is. It fills the header
-                   row but for the notice button at its end. */
-                .head-open {
-                    position: relative;
-                    isolation: isolate;
+                /* The stop's name and subtitle as the title fill the header row but for the notice button at its end. */
+                .head-text {
                     flex: 1 1 auto;
-                    align-self: stretch;
                     display: flex;
                     align-items: center;
                     gap: 8px;
                     min-width: 0;
-                    padding: 0;
-                    border: none;
-                    background: none;
-                    color: inherit;
-                    font: inherit;
-                    text-align: start;
-                    cursor: pointer;
                 }
 
                 /* A stop's heading in a panel, with the notice button at the far end. */
@@ -1043,6 +1044,17 @@ export class DeparturesCard extends LitElement {
                     margin-top: 4px;
                 }
 
+                /* Panels start right under the title row, whose own room under its text stands for the gap, and a panel's
+                   next departure 8 px under its heading. A panel then takes 32 px more than a stop under its name as the
+                   title, so the card ends on a sections view's row every two departures. */
+                .titled.panels > .stops {
+                    margin-top: -4px;
+                }
+
+                .panels section > .heading-row + .next {
+                    margin-top: 8px;
+                }
+
                 /* Two stops or more are panels, 10 px apart, side by side once the card is 620 px wide. */
                 .panels .stops {
                     gap: 10px;
@@ -1070,8 +1082,6 @@ export class DeparturesCard extends LitElement {
                 }
 
                 .heading {
-                    position: relative;
-                    isolation: isolate;
                     display: flex;
                     flex-wrap: wrap;
                     align-items: baseline;
@@ -1079,14 +1089,7 @@ export class DeparturesCard extends LitElement {
                     gap: 0 8px;
                     min-width: 0;
                     max-width: 100%;
-                    padding: 0;
-                    border: none;
-                    background: none;
-                    color: inherit;
-                    font: inherit;
                     line-height: 20px;
-                    text-align: start;
-                    cursor: pointer;
                 }
 
                 section {
@@ -1145,7 +1148,7 @@ export class DeparturesCard extends LitElement {
                     isolation: isolate;
                 }
 
-                :is(.next, .row, .heading, .head-open)::before {
+                :is(.next, .row)::before {
                     content: "";
                     position: absolute;
                     z-index: -1;
@@ -1153,43 +1156,59 @@ export class DeparturesCard extends LitElement {
                     border-radius: 8px;
                 }
 
+                /* 2 px above and below the next departure, so its light stays off the title row, and 4 px at its sides as a
+                   later row's. */
                 .next::before {
-                    inset: -4px;
-                }
-
-                .heading::before {
                     inset: -2px -4px;
                 }
 
+                /* In the narrow card's 12 px padding the stops keep 6 px before the scrollbar, as in the look's 16 px, so the
+                   lit area reaches 4 px past a line's end as past its start and still stops 2 px short of the bar. The title
+                   row ends as far in, so its subtitle stays over the times. */
+                .narrow .stops {
+                    padding-inline-end: 6px;
+                }
+
+                .narrow .look-header {
+                    padding-inline-end: 2px;
+                }
+
+                /* The stops reach 4 px up into the title row for the next departure's lit area, so the bar starts where
+                   their content does, level with a panel's top edge. */
+                .stops::-webkit-scrollbar-track {
+                    margin-top: 4px;
+                }
+
                 @media (hover: hover) {
-                    :is(.next, .row, .heading, .head-open):hover::before {
+                    :is(.next, .row):hover::before {
                         background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                     }
                 }
 
-                :is(.next, .row, .heading, .head-open):focus-visible {
+                :is(.next, .row):focus-visible {
                     outline: none;
                 }
 
-                :is(.next, .row, .heading, .head-open):focus-visible::before {
+                :is(.next, .row):focus-visible::before {
                     outline: 2px solid var(--primary-color);
                 }
 
-                /* The next departure is always 44 px: its destination is cut short rather than moved to a line of its own, so
+                /* The next departure is always 40 px: its destination is cut short rather than moved to a line of its own, so
                    the card's height never comes from what a departure says. As tall with nothing under its destination,
                    which is then centred, so its height doesn't follow its data. */
                 .next {
                     display: flex;
                     align-items: center;
                     gap: 14px;
-                    min-height: 44px;
-                    margin-top: 10px;
+                    min-height: 40px;
+                    margin-top: 14px;
                     padding: 0;
                 }
 
-                /* Under the stop's name as the title, the title row's own room under its text stands for the gap. */
+                /* Under the stop's name as the title, the title row's own room under its text stands for most of the gap. The
+                   rest keeps the next departure's lit area 2 px off the title row and its icon. */
                 .stops > section:first-child > .next:first-child {
-                    margin-top: 2px;
+                    margin-top: 4px;
                 }
 
                 .next .countdown {
@@ -1203,9 +1222,9 @@ export class DeparturesCard extends LitElement {
 
                 .next .headsign {
                     display: block;
-                    font-size: 20px;
+                    font-size: 18px;
                     font-weight: var(--ha-font-weight-medium, 500);
-                    line-height: 26px;
+                    line-height: 22px;
                 }
 
                 :is(.next, .row) .headsign {
@@ -1263,6 +1282,7 @@ export class DeparturesCard extends LitElement {
                     grid-template-areas: "badge meta countdown" "headsign headsign headsign";
                     align-items: center;
                     gap: 4px 14px;
+                    min-height: 64px;
                 }
 
                 .two-lines .next-text {
@@ -1378,9 +1398,10 @@ export class DeparturesCard extends LitElement {
                 }
 
                 .badge.large {
-                    padding: 6px 10px;
-                    border-radius: 10px;
-                    font-size: 18px;
+                    padding: 4px 9px;
+                    border-radius: 9px;
+                    font-size: 17px;
+                    line-height: 24px;
                 }
 
                 .badge.small {
@@ -1401,7 +1422,7 @@ export class DeparturesCard extends LitElement {
                     align-items: center;
                     gap: 8px;
                     height: 1px;
-                    margin-top: 12px;
+                    margin-top: 8px;
                     font-size: 11px;
                     line-height: 1;
                     color: var(--secondary-text-color);
@@ -1414,8 +1435,10 @@ export class DeparturesCard extends LitElement {
                     background: var(--divider-color);
                 }
 
+                /* The next departure, the divider and this padding take 53 px, and with the stop's name as the title, the
+                   card's padding and its title row it ends on a sections view's row every two departures, at any width. */
                 .rows {
-                    padding-top: 4px;
+                    padding-top: 1px;
                 }
 
                 /* A later departure is one line, 32 px, with its destination taking the room left and cut short when it is
@@ -1605,14 +1628,19 @@ export class DeparturesCard extends LitElement {
                     font-weight: var(--ha-font-weight-medium, 500);
                 }
 
-                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. Lowered a pixel,
-                   its middle meets the middle of the capitals beside it, in Roboto and Manrope alike. */
+                /* A direction icon is a size larger than the text around it, so its arrow reads at a glance. Centred on the
+                   capitals by the font's own measure, which in a row is also the badge's and the row's centre: middle puts
+                   it on the lowercase letters, and the offset lifts it by half the difference. With 2 px of it above and
+                   below left out of the line, a row with one is as tall as one without, on two lines too. */
                 .direction {
                     --mdc-icon-size: 17px;
+                    position: relative;
+                    top: calc(0.5ex - 0.5cap);
                     width: 17px;
                     height: 17px;
                     display: inline-flex;
-                    vertical-align: -1px;
+                    vertical-align: middle;
+                    margin-block: -2px;
                     margin-inline-end: 4px;
                     color: var(--secondary-text-color);
                 }
@@ -1631,7 +1659,10 @@ export class DeparturesCard extends LitElement {
                     color: var(--success-color, #43a047);
                 }
 
+                /* MDI leaves a margin inside an icon's box, at this size about a pixel more than the text or icon under it
+                   has, so the icon starts a pixel early and its drawing lines up with the line under it. */
                 .next .direction {
+                    margin-inline-start: -1px;
                     --mdc-icon-size: 21px;
                     width: 21px;
                     height: 21px;

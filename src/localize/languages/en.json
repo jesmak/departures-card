@@ -4,6 +4,7 @@
         "description": "The next departures from stops, railway stations, airports and harbours",
         "invalid_configuration": "Invalid configuration. Add at least one departures sensor.",
         "invalid_title": "Invalid title. It must be text.",
+        "invalid_icon": "Invalid icon. It must be text, such as mdi:bus.",
         "invalid_departures": "Invalid configuration. The number of departures must be a whole number, at least 1.",
         "removed_options": "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
         "invalid_layout": "Invalid layout. It must be one_line or two_lines.",
@@ -42,6 +43,7 @@
     },
     "editor": {
         "title": "Title",
+        "icon": "Icon",
         "title_helper": "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",
         "entities": "Stops",
         "entities_helper": "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",

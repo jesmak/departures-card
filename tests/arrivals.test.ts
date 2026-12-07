@@ -57,8 +57,8 @@ const icons = (root: ParentNode) =>
 const TITLES: Record<string, string> = {
     "mdi:airplane-takeoff": "Lähtevä",
     "mdi:airplane-landing": "Saapuva",
-    "mdi:location-exit": "Lähtevä",
-    "mdi:location-enter": "Saapuva",
+    "mdi:arrow-up-circle-outline": "Lähtevä",
+    "mdi:arrow-down-circle-outline": "Saapuva",
 };
 const titled = (expected: string[]) => expected.map((icon) => `${icon} ${TITLES[icon]}`);
 
@@ -93,7 +93,7 @@ describe("arrivals and directions", () => {
 
     // Where the direction icons go: the large row always has one on a plane or a train, the rows only in one list that has
     // both directions in it. A card of one direction says it in its subtitle, and buses and ships show theirs, by the
-    // door, only in such a list.
+    // arrows, only in such a list.
     it.each([
         ["departures alone", ["sensor.lahtevat"], false, ["mdi:airplane-takeoff"], []],
         ["arrivals alone", ["sensor.saapuvat"], false, ["mdi:airplane-landing"], []],
@@ -107,73 +107,73 @@ describe("arrivals and directions", () => {
         ],
         ["two airports' departures in one list", ["sensor.lahtevat", "sensor.toinen"], true, ["mdi:airplane-takeoff"], []],
         ["buses", ["sensor.bussit"], false, [], []],
-        ["a station's departures, which state no direction", ["sensor.juna"], false, ["mdi:location-exit"], []],
-        ["a station's arrivals", ["sensor.junat_saapuvat"], false, ["mdi:location-enter"], []],
-        ["a station's departures that say so", ["sensor.junat_lahtevat"], false, ["mdi:location-exit"], []],
-        ["a direction the card doesn't know, as departures", ["sensor.juna_outo"], false, ["mdi:location-exit"], []],
+        ["a station's departures, which state no direction", ["sensor.juna"], false, ["mdi:arrow-up-circle-outline"], []],
+        ["a station's arrivals", ["sensor.junat_saapuvat"], false, ["mdi:arrow-down-circle-outline"], []],
+        ["a station's departures that say so", ["sensor.junat_lahtevat"], false, ["mdi:arrow-up-circle-outline"], []],
+        ["a direction the card doesn't know, as departures", ["sensor.juna_outo"], false, ["mdi:arrow-up-circle-outline"], []],
         [
             "a station's two sensors as two sections",
             ["sensor.juna", "sensor.junat_saapuvat"],
             false,
-            ["mdi:location-exit", "mdi:location-enter"],
+            ["mdi:arrow-up-circle-outline", "mdi:arrow-down-circle-outline"],
             [],
         ],
         [
             "departures that say so with arrivals in one list",
             ["sensor.junat_lahtevat", "sensor.junat_saapuvat"],
             true,
-            ["mdi:location-enter"],
-            ["mdi:location-exit", "mdi:location-enter", "mdi:location-exit"],
+            ["mdi:arrow-down-circle-outline"],
+            ["mdi:arrow-up-circle-outline", "mdi:arrow-down-circle-outline", "mdi:arrow-up-circle-outline"],
         ],
         [
             "departures, one unknown and one stated, in one list",
             ["sensor.juna_outo", "sensor.junat_lahtevat"],
             true,
-            ["mdi:location-exit"],
+            ["mdi:arrow-up-circle-outline"],
             [],
         ],
         [
             "a station's two stated sensors as two sections",
             ["sensor.junat_lahtevat", "sensor.junat_saapuvat"],
             false,
-            ["mdi:location-exit", "mdi:location-enter"],
+            ["mdi:arrow-up-circle-outline", "mdi:arrow-down-circle-outline"],
             [],
         ],
         [
             "planes and trains both ways in one list",
             ["sensor.lahtevat", "sensor.junat_saapuvat"],
             true,
-            ["mdi:location-enter"],
-            ["mdi:airplane-takeoff", "mdi:location-enter", "mdi:airplane-takeoff"],
+            ["mdi:arrow-down-circle-outline"],
+            ["mdi:airplane-takeoff", "mdi:arrow-down-circle-outline", "mdi:airplane-takeoff"],
         ],
         [
             "an unknown direction with arrivals in one list, as departures",
             ["sensor.juna_outo", "sensor.junat_saapuvat"],
             true,
-            ["mdi:location-enter"],
-            ["mdi:location-exit", "mdi:location-enter", "mdi:location-exit"],
+            ["mdi:arrow-down-circle-outline"],
+            ["mdi:arrow-up-circle-outline", "mdi:arrow-down-circle-outline", "mdi:arrow-up-circle-outline"],
         ],
         [
             "a station both ways in one list",
             ["sensor.juna", "sensor.junat_saapuvat"],
             true,
-            ["mdi:location-enter"],
-            ["mdi:location-exit", "mdi:location-enter", "mdi:location-exit"],
+            ["mdi:arrow-down-circle-outline"],
+            ["mdi:arrow-up-circle-outline", "mdi:arrow-down-circle-outline", "mdi:arrow-up-circle-outline"],
         ],
         [
             "buses and arrivals in one list",
             ["sensor.bussit", "sensor.saapuvat"],
             true,
-            ["mdi:location-exit"],
-            ["mdi:airplane-landing", "mdi:location-exit", "mdi:airplane-landing"],
+            ["mdi:arrow-up-circle-outline"],
+            ["mdi:airplane-landing", "mdi:arrow-up-circle-outline", "mdi:airplane-landing"],
         ],
         ["a port's arrivals", ["sensor.laivat_saapuvat"], false, [], []],
         [
             "a port both ways in one list",
             ["sensor.laivat", "sensor.laivat_saapuvat"],
             true,
-            ["mdi:location-enter"],
-            ["mdi:location-exit", "mdi:location-enter", "mdi:location-exit"],
+            ["mdi:arrow-down-circle-outline"],
+            ["mdi:arrow-up-circle-outline", "mdi:arrow-down-circle-outline", "mdi:arrow-up-circle-outline"],
         ],
     ])("icons: %s", async (_case, entities, combine, large, rows) => {
         const state = hass({
@@ -297,7 +297,7 @@ describe("arrivals and directions", () => {
         const state = hass({ "sensor.lahtevat": departures, "sensor.saapuvat": arrivals });
         const root = (await card(state, { entities: ["sensor.lahtevat", "sensor.saapuvat"], combine: true, departures: 10 })).shadowRoot!;
         expect(root.querySelectorAll("section")).toHaveLength(1);
-        expect(text(root.querySelector(".head-open"))).toBe("Esimerkkilä");
+        expect(text(root.querySelector(".head-text"))).toBe("Esimerkkilä");
         expect(text(root.querySelector(".next .badge")), "an arrival is the soonest").toBe("AY2");
         expect(text(root.querySelector(".next .platform"))).toBe("2A");
         expect([...root.querySelectorAll(".row .badge")].map(text)).toEqual(["AY1", "AY3", "AY4"]);
@@ -334,7 +334,7 @@ describe("arrivals and directions", () => {
         });
         state.states["sensor.pois"] = { entity_id: "sensor.pois", state: "unavailable", last_changed: "", attributes: {} };
         const root = (await card(state, { entities, combine: true })).shadowRoot!;
-        expect(text(root.querySelector(".head-open"))).toBe(heading);
+        expect(text(root.querySelector(".head-text"))).toBe(heading);
         expect([...root.querySelectorAll(".message")].map(text).at(-1)).toBe(empty);
     });
 
@@ -343,7 +343,6 @@ describe("arrivals and directions", () => {
         state.states["sensor.pois"] = { entity_id: "sensor.pois", state: "unavailable", last_changed: "", attributes: {} };
         const shown = (await card(state, { entities: ["sensor.pois", "sensor.lahtevat"], combine: true })).shadowRoot!;
         expect(text(shown.querySelector(".message"))).toBe("sensor.pois ei ole juuri nyt saatavilla");
-        expect(shown.querySelector(".head-open")?.getAttribute("title"), "the heading opens a sensor it shows").toBe("sensor.lahtevat");
         const none = (await card(state, { entities: ["sensor.pois", "sensor.puuttuu"], combine: true })).shadowRoot!;
         expect([...none.querySelectorAll(".message")].map(text)).toEqual([
             "sensor.pois ei ole juuri nyt saatavilla",
@@ -378,7 +377,7 @@ describe("arrivals and directions", () => {
         const root = (
             await card(state, { entities: ["sensor.lahtevat", "sensor.toinen", "sensor.lahtevat", "sensor.puuttuu"], combine: true })
         ).shadowRoot!;
-        expect(text(root.querySelector(".head-open"))).toBe("Esimerkkilä, Toinen Lähtevät");
+        expect(text(root.querySelector(".head-text"))).toBe("Esimerkkilä, Toinen Lähtevät");
         expect(text(root.querySelector(".message"))).toBe("Entiteettiä sensor.puuttuu ei löydy");
         expect(root.querySelector(".next")).not.toBeNull();
     });

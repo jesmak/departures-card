@@ -15,6 +15,8 @@ export interface DeparturesCardConfig extends LovelaceCardConfig, SizeConfig {
     entities: Array<string | SectionConfig>;
     /** The card's title. Left empty, the stop's name for one stop or one list, otherwise a word for stops. A space is none. */
     title?: string;
+    /** An icon before the title. */
+    icon?: string;
     /** How many departures each section shows: the next one large and the rest below it. */
     departures?: number;
     /** Cancelled departures stay in the list, struck through, unless this is false. */
