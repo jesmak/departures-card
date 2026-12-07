@@ -1623,6 +1623,7 @@ var DeparturesCard = class extends i4 {
         return;
       }
       this.alignBadges();
+      this.alignEnds();
       this.fillRows();
     });
   }
@@ -1669,6 +1670,37 @@ var DeparturesCard = class extends i4 {
         if (widest > 0) {
           rows.style.setProperty(property, `${widest}px`);
         }
+      }
+    }
+  }
+  /**
+   * The next departure's countdown and the rows' last column, each pulled out past its box by the room the font leaves
+   * after its last character, so its last stroke ends at the card's edge. At 32 px a 1 leaves 3 px, which shows
+   * against the edge, and no CSS trims text from the side.
+   */
+  alignEnds() {
+    const context = document.createElement("canvas").getContext("2d");
+    for (const end of this.renderRoot.querySelectorAll(".next .countdown, .row .end")) {
+      end.style.removeProperty("margin-inline-end");
+      const walker = document.createTreeWalker(end, NodeFilter.SHOW_TEXT);
+      let last;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.textContent?.trim()) {
+          last = node;
+        }
+      }
+      const text = last?.textContent?.trimEnd() ?? "";
+      if (!context || !last?.parentElement || !text) {
+        continue;
+      }
+      const range = document.createRange();
+      range.setStart(last, text.length - 1);
+      range.setEnd(last, text.length);
+      const style = getComputedStyle(last.parentElement);
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room = range.getBoundingClientRect().width - context.measureText(text.slice(-1)).actualBoundingBoxRight;
+      if (room > 0) {
+        end.style.marginInlineEnd = `${-room}px`;
       }
     }
   }
@@ -1899,13 +1931,18 @@ var DeparturesCard = class extends i4 {
   next(departure, key, mixed) {
     const minutes = minutesUntil(departure.estimated, Date.now());
     const countdown = minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+    const beside = this.config?.layout === "two_lines";
     return b2`
             <button class="next" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                 <span class="countdown">${countdown}</span>
                 ${this.badge(departure, "large")}
                 <span class="next-text">
-                    <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, true, mixed)}</span>
-                    <span class="meta">${this.live(departure)}${this.end(departure, true)}</span>
+                    <span class="headsign" title=${departure.headsign ?? A}
+                        >${this.destination(departure, true, mixed, !beside)}</span
+                    >
+                    <span class="meta"
+                        >${beside ? this.statusIcon(departure, true, mixed) : A}${this.live(departure)}${this.end(departure, true)}</span
+                    >
                 </span>
             </button>
         `;
@@ -1917,6 +1954,7 @@ var DeparturesCard = class extends i4 {
   row(departure, key, mixed) {
     const cancelled = !!departure.cancelled;
     const arrived = !cancelled && !!departure.arrived;
+    const beside = this.config?.layout === "two_lines";
     return b2`
             <button
                 class="row ${cancelled ? "cancelled" : ""} ${arrived ? "came-in" : ""}"
@@ -1924,8 +1962,8 @@ var DeparturesCard = class extends i4 {
             >
                 ${this.end(departure)}
                 <span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>
-                ${this.badge(departure, "small")}
-                <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, mixed, mixed)}</span>
+                ${this.badge(departure, "small")} ${beside ? this.statusIcon(departure, mixed, mixed) : A}
+                <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, mixed, mixed, !beside)}</span>
             </button>
         `;
   }
@@ -1947,10 +1985,13 @@ var DeparturesCard = class extends i4 {
             >${delay}${delay !== A && platform ? b2`<span class="separator">·</span>` : A}${platform ? b2`<span class="platform">${platform}</span>` : A}</span
         >`;
   }
-  /** A destination with its icon, which stays with its first word when the text wraps. */
-  destination(departure, direction, mixed = false) {
+  /**
+   * A destination with its icon, which stays with its first word when the text wraps. On two lines the icon is beside
+   * the badge on the line above instead, so `icon` is false there.
+   */
+  destination(departure, direction, mixed = false, icon = true) {
     const [first, ...rest] = (departure.headsign ?? "").split(" ");
-    return b2`<span class="first">${this.statusIcon(departure, direction, mixed)}${first}</span
+    return b2`<span class="first">${icon ? this.statusIcon(departure, direction, mixed) : A}${first}</span
             >${rest.length ? ` ${rest.join(" ")}` : ""}`;
   }
   /**
@@ -2240,6 +2281,8 @@ var DeparturesCard = class extends i4 {
                     padding-inline-start: 4px;
                     margin-top: -4px;
                     padding-top: 4px;
+                    /* A line's end reaches into the end padding by its last character's room, which would scroll sideways. */
+                    overflow-x: hidden;
                 }
 
                 /* Held, the stops take the room the title leaves, from nothing, so their content never makes the card taller. */
@@ -2251,15 +2294,15 @@ var DeparturesCard = class extends i4 {
                     margin-top: 4px;
                 }
 
-                /* Panels start right under the title row, whose own room under its text stands for the gap, and a panel's
-                   next departure 8 px under its heading. A panel then takes 32 px more than a stop under its name as the
-                   title, so the card ends on a sections view's row every two departures. */
+                /* Panels start 4 px under the title row, as its icon fills the row, and a panel's next departure 4 px under
+                   its heading, which its light stays 2 px off. A panel then takes 32 px more than a stop under its name as
+                   the title, so the card ends on a sections view's row every two departures. */
                 .titled.panels > .stops {
-                    margin-top: -4px;
+                    margin-top: 0;
                 }
 
                 .panels section > .heading-row + .next {
-                    margin-top: 8px;
+                    margin-top: 4px;
                 }
 
                 /* Two stops or more are panels, 10 px apart, side by side once the card is 620 px wide. */
@@ -2418,8 +2461,15 @@ var DeparturesCard = class extends i4 {
                     margin-top: 4px;
                 }
 
+                /* A lone value at the card's edge has its figures in their own widths, as a 1 in a digit's full width
+                   leaves its room at the edge. The times keep the card's equal widths, so they stack in their column. */
                 .next .countdown {
                     order: 1;
+                    font-variant-numeric: proportional-nums;
+                }
+
+                .row .end {
+                    font-variant-numeric: proportional-nums;
                 }
 
                 .next-text {
@@ -2513,10 +2563,23 @@ var DeparturesCard = class extends i4 {
                     grid-area: headsign;
                 }
 
+                /* Beside the badge, on the line it shares, rather than in front of the destination under it. Centred as the
+                   line's other parts are, so without the lift that centres it on a text's capitals. */
+                .two-lines .next .meta .direction,
+                .two-lines .row > .direction {
+                    top: 0;
+                    margin: 0;
+                }
+
+                .two-lines .row > .direction {
+                    grid-area: icon;
+                    align-self: center;
+                }
+
                 .two-lines .row {
                     display: grid;
                     grid-template-columns: auto auto minmax(0, 1fr) auto;
-                    grid-template-areas: "time badge . end" ". headsign headsign headsign";
+                    grid-template-areas: "time badge icon end" ". headsign headsign headsign";
                     gap: 0 10px;
                     padding: 5px 0;
                 }
@@ -2665,12 +2728,12 @@ var DeparturesCard = class extends i4 {
                     order: 1;
                 }
 
-                /* At least 44 px, and as wide as the widest time in its list, its day included, which alignBadges measures.
-                   Ending at the column's end, so every time is as far from its line and the clock times line up, with a day
-                   standing out in front. */
+                /* As wide as the widest time in its list, its day included, which alignBadges measures, so the widest starts at
+                   the card's edge as the next departure's badge does. Ending at the column's end, so every time is as far from
+                   its line and the clock times line up, with a day standing out in front. */
                 .time {
                     flex: none;
-                    min-width: var(--time-width, 44px);
+                    min-width: var(--time-width, 0);
                     text-align: end;
                     font-weight: var(--ha-font-weight-bold, 700);
                     white-space: nowrap;

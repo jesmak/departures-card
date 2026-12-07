@@ -195,9 +195,9 @@ describe("departures-card", () => {
             observers.length = 0;
             vi.stubGlobal("ResizeObserver", FakeResizeObserver);
             const layoutWidth = (badge: HTMLElement) => {
-                // A time is 39.2 px, 49.4 with its day in front, and at least the 44 px or the list's width it is given.
+                // A time is 39.2 px, 49.4 with its day in front, and at least the list's width it is given.
                 if (badge.classList.contains("time")) {
-                    const minimum = parseFloat(badge.closest<HTMLElement>(".rows")?.style.getPropertyValue("--time-width") ?? "") || 44;
+                    const minimum = parseFloat(badge.closest<HTMLElement>(".rows")?.style.getPropertyValue("--time-width") ?? "") || 0;
                     return drawn ? Math.max(badge.querySelector(".day") ? 49.4 : 39.2, minimum) : 0;
                 }
                 if (!badge.classList.contains("badge")) {
@@ -272,7 +272,7 @@ describe("departures-card", () => {
             expect(badgeWidths(root)).toEqual(expected);
         });
 
-        it("gives a stop's times the widest one's width, its day included, and the least 44 px without days", async () => {
+        it("gives a stop's times the widest one's width, its day included, and no more without days", async () => {
             const state = hass({
                 "sensor.kauppatori": [departure("a", 5), departure("b", 9), departure("c", 37.5 * 60)],
                 "sensor.b": [departure("d", 5), departure("e", 9), departure("f", 12)],
@@ -281,7 +281,7 @@ describe("departures-card", () => {
             await haCardDraws();
             expect([...root.querySelectorAll<HTMLElement>(".rows")].map((rows) => rows.style.getPropertyValue("--time-width"))).toEqual([
                 "50px",
-                "44px",
+                "40px",
             ]);
         });
 
@@ -1060,6 +1060,18 @@ describe("a departure's popup", () => {
             "mdi:arrow-down-circle-outline direction ",
             "mdi:arrow-up-circle-outline direction ",
         ]);
+    });
+
+    it("puts the icon beside the badge on two lines, and in front of the destination on one", async () => {
+        const buses = () => hass({ "sensor.kauppatori": [departure("a", 4), departure("b", 9, { notice: "Kiertotie" })] });
+        const where = async (state: HomeAssistant, line: string, layout: "one_line" | "two_lines") => {
+            const icon = (await card(state, { layout })).shadowRoot!.querySelector(`${line} .direction`)!;
+            return `${icon.getAttribute("icon")} in ${icon.closest(".headsign") ? "headsign" : icon.parentElement!.classList[0]}`;
+        };
+        expect(await where(flights(), ".next", "one_line")).toBe("mdi:airplane-takeoff in headsign");
+        expect(await where(flights(), ".next", "two_lines")).toBe("mdi:airplane-takeoff in meta");
+        expect(await where(buses(), ".row", "one_line")).toBe("mdi:information-outline in headsign");
+        expect(await where(buses(), ".row", "two_lines")).toBe("mdi:information-outline in row");
     });
 
     it("gives a departure with a notice and no direction icon an info sign", async () => {
