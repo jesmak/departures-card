@@ -1158,9 +1158,12 @@ export class DeparturesCard extends LitElement {
                 }
 
                 /* A secondary text, cut short. Its tooltip has it in full. */
+                /* On a line 2 px shorter than the name's, so on the name's baseline it stays inside the name's line in any
+                   font. On the same 20 px, Roboto put it 1 px lower, which made the heading 21 px and cost a card its rows. */
                 .subtitle {
                     min-width: 0;
                     font-size: 13px;
+                    line-height: 18px;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
