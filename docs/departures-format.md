@@ -41,7 +41,7 @@ sensor.kauppatori
       └─ …                  delay, realtime, platform, cancelled, notice, color
 ```
 
-A stop is one place people wait, not a line: a bus stop on one side of a street, or a whole railway station. The
+A stop is one place people wait, not a line, such as a bus stop on one side of a street, or a whole railway station. The
 two sides of a street are usually two stops, and the card can show both in one card. Each departure says where it's
 heading, which tells directions apart at a station that has both.
 
@@ -50,18 +50,18 @@ that changes on its own, such as "in 4 min".
 
 ## Entity
 
-| Field                | Type     | Required | Meaning                                                                                                                                                                                   |
-| -------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| state                | ISO 8601 | SHOULD   | The estimated time of the next departure that isn't cancelled, with the `timestamp` device class. `unknown` when there is none.                                                           |
-| `departures_version` | integer  | **MUST** | `1`. The card uses this to recognise a departures sensor.                                                                                                                                 |
-| `departures`         | object[] | **MUST** | The departures, in order of `estimated`. See [departures](#departures). An empty list when nothing is leaving.                                                                            |
-| `stop_name`          | string   | **MUST** | The stop's or station's name: `Kauppatori`, `Tampere`.                                                                                                                                    |
-| `direction`          | string   | MAY      | `departures` or `arrivals`. Missing means departures. An arrivals sensor's `departures` list holds arrivals, with `headsign` where each comes from. See [arrivals](#arrivals).            |
-| `stop_id`            | string   | MAY      | The source's own identifier for the stop: `HSL:1020201`, `TPE`.                                                                                                                           |
-| `stop_code`          | string   | MAY      | The code shown at the stop itself, where there is one: `H0453`.                                                                                                                           |
-| `attribution`        | string   | SHOULD   | Data credit, shown under the departures. Required when the data licence asks for credit.                                                                                                  |
-| `notices`            | string[] | MAY      | Notices that concern the whole stop and are in force now, in the language the source was configured for: track works, buses replacing trains, a stop closed. Shown under the stop's name. |
-| `updated`            | ISO 8601 | MAY      | When the source last fetched successfully.                                                                                                                                                |
+| Field                | Type     | Required | Meaning                                                                                                                                                                                             |
+| -------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| state                | ISO 8601 | SHOULD   | The estimated time of the next departure that isn't cancelled, with the `timestamp` device class. `unknown` when there is none.                                                                     |
+| `departures_version` | integer  | **MUST** | `1`. The card uses this to recognise a departures sensor.                                                                                                                                           |
+| `departures`         | object[] | **MUST** | The departures, in order of `estimated`. See [departures](#departures). An empty list when nothing is leaving.                                                                                      |
+| `stop_name`          | string   | **MUST** | The stop's or station's name, such as `Kauppatori` or `Tampere`.                                                                                                                                    |
+| `direction`          | string   | MAY      | `departures` or `arrivals`. Missing means departures. An arrivals sensor's `departures` list holds arrivals, with `headsign` where each comes from. See [arrivals](#arrivals).                      |
+| `stop_id`            | string   | MAY      | The source's own identifier for the stop, such as `HSL:1020201` or `TPE`.                                                                                                                           |
+| `stop_code`          | string   | MAY      | The code shown at the stop itself where there is one, such as `H0453`.                                                                                                                              |
+| `attribution`        | string   | SHOULD   | Data credit, shown as the last line of a departure's popup. Required when the data licence asks for credit.                                                                                         |
+| `notices`            | string[] | MAY      | Notices that concern the whole stop and are in force now, in the language the source was configured for, such as track works, buses replacing trains or a stop closed. Shown under the stop's name. |
+| `updated`            | ISO 8601 | MAY      | When the source last fetched successfully.                                                                                                                                                          |
 
 ## Departures
 
@@ -92,8 +92,7 @@ as names, headsigns and notices, comes from the source in its own words.
 Less than a minute away is "now", less than an hour is minutes, and anything later is the clock time. A departure
 whose `estimated` time is more than a minute in the past is hidden, so a sensor that updates every minute doesn't
 show a bus that has already gone. Cancelled departures stay in the list unless the card is set to hide them. The stop's
-`notices` are shown under its name, each cut short to one line, with the full text on hover, unless the card is set to
-show texts in full.
+`notices` are shown in full under its name, unless the card is set to put them behind a button or to hide them.
 
 ### How the card shows the rest
 
@@ -121,7 +120,7 @@ icon as well.
 ## Rules for sources
 
 - Integrations **MUST** list `departures` in `_unrecorded_attributes`, so only the next departure time reaches the
-  database. Template entities can't do this: exclude them from the recorder instead.
+  database. Template entities can't do this, so exclude them from the recorder instead.
 - Departure ids **MUST** be stable between updates.
 - Sources **MUST NOT** list departures that can't be boarded at the stop, in particular a vehicle arriving at the
   last stop of its route. A route's terminus would otherwise show every arriving vehicle as a departure towards

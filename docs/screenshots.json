@@ -330,6 +330,15 @@
             }
         },
         {
+            "name": "narrow-two-lines",
+            "width": 320,
+            "card": {
+                "type": "custom:departures-card",
+                "entities": ["sensor.hameenkatu_tke0002"],
+                "layout": "two_lines"
+            }
+        },
+        {
             "name": "airport",
             "width": 500,
             "card": {

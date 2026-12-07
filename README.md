@@ -53,21 +53,18 @@ you make one, give its repository the topic too. A template entity can write the
 
 ## Options
 
-| Name               | Type    | Description                                                                                                                                                                                                                                                        | Default                                                                         |
-| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `type`             | string  | `custom:departures-card`                                                                                                                                                                                                                                           | required                                                                        |
-| `entities`         | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                             | required                                                                        |
-| `title`            | string  | Shown at the top of the card                                                                                                                                                                                                                                       |                                                                                 |
-| `departures`       | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                 | `4`                                                                             |
-| `show_cancelled`   | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                          | `true`                                                                          |
-| `show_notices`     | boolean | Show the stop's notices, such as track works, under its name                                                                                                                                                                                                       | `true`                                                                          |
-| `full_texts`       | boolean | Show every text the card would otherwise cut short in full                                                                                                                                                                                                         | `false`                                                                         |
-| `combine`          | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                  | `false`                                                                         |
-| `height_mode`      | string  | How tall the card is. `auto` fits its content, `fixed` keeps it at `height`, `max` lets it grow up to `max_height`. In `fixed` and `max` the later departures scroll. A height in grid rows, set in the layout tab of a sections view, is used instead             | `fixed` when `height` is set, `max` when only `max_height` is, otherwise `auto` |
-| `height`           | number  | The card's height in pixels, for `fixed`                                                                                                                                                                                                                           |                                                                                 |
-| `max_height`       | number  | The card's greatest height in pixels, for `max`                                                                                                                                                                                                                    |                                                                                 |
-| `row_step`         | string  | How the card rounds its height on automatic rows in a sections view, with `height_mode` `auto` or `max`. `full` rounds up to whole rows, `half` to half rows, which saves space but may leave the cards under it half a row off the rows of the sections beside it | `full`                                                                          |
-| `scroll_indicator` | string  | How a stop's departures show that there are more when they scroll in a card held to a height. `both` fades the edges where the list runs on and shows a thin scrollbar, `fade` only fades the edges, `scrollbar` only shows the scrollbar                          | `both`                                                                          |
+Every option can be set in the card's visual editor, except the three [set in YAML only](#options-set-in-yaml-only).
+
+| Name             | Type    | Description                                                                                                                                                                                                                                                                    | Default    |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required   |
+| `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required   |
+| `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |            |
+| `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`        |
+| `layout`         | string  | How a departure is laid out. `one_line` keeps it to one line, its destination cut short when it doesn't fit. `two_lines` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                                     | `one_line` |
+| `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`     |
+| `notices`        | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`    |
+| `combine`        | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`    |
 
 Each item of `entities` is an entity id, or an object with these keys:
 
@@ -77,9 +74,15 @@ Each item of `entities` is an entity id, or an object with these keys:
 | `name`     | string | Replaces the stop's own name. Both sides of a street usually share one               |
 | `subtitle` | string | A quieter second part of the heading, such as the direction. Not used with `combine` |
 
-Every option can be set in the card's visual editor, except `height_mode`, `height` and `max_height`, which are set in
-YAML. In a sections view the layout tab sets the card's height. They are for where there is no layout tab, such as a
-masonry or panel view, or a stack or other card the card is inside, even in a sections view.
+### Options set in YAML only
+
+These are for a dashboard fitted by hand, such as a wall display. The visual editor leaves them as they are.
+
+| Name             | Type    | Description                                                                                                                                                                                    | Default |
+| ---------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `rows`           | number  | Holds the card to this many rows of a sections view, 2 or more, where there is no layout tab to do it, such as a masonry or panel view or a stack. Rows set in the layout tab are used instead |         |
+| `height`         | number  | Holds the card to this many pixels instead, 120 or more, for a dashboard fitted by the pixel. `rows` is used instead when both are set                                                         |         |
+| `hide_scrollbar` | boolean | Hides the stops' scrollbar when they scroll. They still fade at the edge where they run on                                                                                                     | `false` |
 
 ## What it shows
 
@@ -91,7 +94,8 @@ masonry or panel view, or a stack or other card the card is inside, even in a se
   at the end of its line.
 - **Details in a popup:** a departure's line shows only what matters at a glance. Clicking it opens a popup with the
   rest, which is its timetable time and estimate, its track or gate by name, its notice in full, and whether it is
-  cancelled or has come in, in the same colours as on the card. Its close button, a click on the same line, a click elsewhere or Esc closes it.
+  cancelled or has come in, in the same colours as on the card. Its last line names where the data comes from, as the
+  sensor's attribution says. Its close button, a click on the same line, a click elsewhere or Esc closes it.
 - **The line's colour**, when the integration gives one, otherwise a colour by vehicle type.
 - **The vehicle type's icon** in the badge of a line that has no number or name of its own, such as a rural bus
   route known only by its stops.
@@ -99,8 +103,8 @@ masonry or panel view, or a stack or other card the card is inside, even in a se
   platform, when the stop has them, as its number at the end of the line. What the number is, such as Track or Gate,
   is said once, at the end of the divider above the later departures. An arriving plane's is its area, such as
   a baggage hall.
-- **Cancellations:** a cancelled departure stays in the list, greyed and struck through, and says so at the end of its
-  line. The reason is in its popup when the integration gives one. It is counted in the number of departures, so the list is as long whatever is cancelled. It is
+- **Cancellations:** a cancelled departure stays in the list, greyed with its time struck through, and says so at the
+  end of its line. The reason is in its popup when the integration gives one. It is counted in the number of departures, so the list is as long whatever is cancelled. It is
   never the large one, which is always the next departure you can actually take, even when a run of cancellations
   comes before it.
 - **Arrivals:** a sensor that lists arrivals is headed "Arrivals", and one that says it lists departures "Departures".
@@ -113,8 +117,10 @@ masonry or panel view, or a stack or other card the card is inside, even in a se
   every departure and arrival has one, so they can be told apart. Buses, ships and the rest get the door there too.
 - **Notices:** a notice about the departure itself, such as "Passengers are directed to train S 106", is in its popup.
   Its line tells of it with its direction icon in the theme's accent colour, or with an info sign where it has no such
-  icon. The stop's own notices, such as track works with buses replacing trains, are each on a line of its own under
-  its name. One cut short shows in full when the mouse is over it.
+  icon. The stop's own notices, such as track works with buses replacing trains, are each shown in full under its name,
+  however many lines they take. With `notices: button` they are behind a button in the warning colour at the end of
+  the stop's name, with their count when there are several, which opens them in a popup. The button takes no room of
+  its own, so a notice coming or going doesn't move the departures.
 
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/stop-with-notices-light.png#gh-light-mode-only" width="510" alt="A bus stop with its own notice under its name, and an info sign in front of the destination of the next departure and of a later one, which have a notice in their popups">
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/stop-with-notices-dark.png#gh-dark-mode-only" width="510" alt="A bus stop with its own notice under its name, and an info sign in front of the destination of the next departure and of a later one, which have a notice in their popups">
@@ -122,47 +128,40 @@ masonry or panel view, or a stack or other card the card is inside, even in a se
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-light.png#gh-light-mode-only" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, the departures' gates under the word Gate, and a cancelled flight with an outlined badge">
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-dark.png#gh-dark-mode-only" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, the departures' gates under the word Gate, and a cancelled flight with an outlined badge">
 
-Clicking a stop's name opens its sensor. With `combine` the heading names every stop it shows once, with their direction
-when they all have the same one, and opens the first of them. A stop that can't be shown has a line of its own saying
-why.
+Clicking a stop's name opens its sensor, in the title or in its heading. With `combine` the name is every stop the list
+shows, once each, with their direction when they all have the same one, and opens the first of them. Two stops or more
+are each in a panel of their own. A stop that can't be shown has a line of its own saying why.
 
 ## Sizes
 
-In a sections view the card takes a whole section and can't be made narrower, 320 px at its least. Two stops sit side
-by side once the card is 620 px wide. With `combine` they are one list at any width. The stop's name wraps rather than
-being cut, unless the card is held to a height without `full_texts`, and so does a line known by a long name rather
-than a number, inside its badge. Times, delays, tracks, platforms and gates are never cut.
+In a sections view the card takes a whole section and can't be made narrower, 320 px at its least. Below 400 px its
+padding is smaller. Two stops sit side by side once the card is 620 px wide. With `combine` they are one list at any
+width. A line known by a long name rather than a number wraps inside its badge. Times, delays, tracks, platforms and
+gates are never cut.
 
-A departure is always one line, so the card's height comes from how many departures it shows and never from what they
-say. A destination that doesn't fit is cut short, as are the subtitle and the stop's notices. A text cut short shows in
-full when the mouse is over it, and a departure's popup has its destination in full.
+A departure's height never comes from what it says, so the card's height comes from how many departures it shows. With
+`layout: one_line` a departure is one line, and a destination that doesn't fit beside the rest is cut short. With
+`layout: two_lines` the destination has a line of its own under the rest, the width of the card, so a long name fits on
+a narrow card, at the cost of half again as much height. Only a destination longer than the whole card is cut there. A
+destination cut short shows in full when the mouse is over it, and a departure's popup has it in full.
 
-Set `full_texts: true` to show them in full. A destination that doesn't fit beside the rest of its line then takes the
-next line whole, so a departure's height can change with its destination, and on automatic rows the card can take a row
-more or less as the departures change.
+The title and the subtitle keep to one line, cut short with an ellipsis when they are longer, with the whole text as a
+tooltip. A stop's name in its heading wraps rather than being cut, unless the card is held. The stop's notices are
+always shown in full.
 
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-light.png#gh-light-mode-only" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-dark.png#gh-dark-mode-only" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-light.png#gh-light-mode-only" width="330" alt="The same bus stop with layout two_lines, each destination on a line of its own under the departure's time and line">
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-dark.png#gh-dark-mode-only" width="330" alt="The same bus stop with layout two_lines, each destination on a line of its own under the departure's time and line">
 
-Held to a height, the card keeps its title, its attribution and each stop's name and subtitle to one line, cut short
-with an ellipsis when they are longer, unless `full_texts` shows them in full. The least it gets keeps every stop's
-next departure and the first departure after it in view. It counts the stops one above
-the other, unless the card has 24 columns or more in a sections view, which keep it at least 620 px wide wherever its
-section sits beside others, so its stops always sit in pairs side by side there. On a phone, where the section takes the
-screen's width, such a card's stops go one above the other again, and those that don't fit the rows set for it scroll. A stop's notices, texts shown in full,
-the line about a sensor that can't be shown and a long line name wrapping on a card inside another card, narrower than
-a section allows, take room of their own, and the later departures scroll under them.
+The card's height follows its content, as long as nothing holds it, and in a sections view it always ends on a whole
+row.
 
-The card's parts are sized in half rows of a sections view. A stop with four departures takes four rows, and two more
-departures take one more row. A title or a stop's notice takes half a row, as does each departure, and a stop under
-another leaves half a row. On automatic rows the card ends on a whole row, with any half row left over under the title,
-or at the top without one. With `row_step: half` it ends on the half row its parts end on. With `max_height`, it grows
-the same way up to that height rounded down to its rows, so it stays on the rows when it reaches it too.
-
-In the `fixed` and `max` height modes, or with a number of rows given to the card in a sections view, the title, the
-data's attribution and each stop's name, notices and next departure stay where they are, and only the stop's later
-departures scroll. The stops share the height, and a `fixed` height or `max` limit is never lower than what every stop's
-next departure and one departure after it need.
+The card is held to a height by rows set in the layout tab of a sections view, two at least, or by `rows` where there is
+no layout tab. Then it is that tall whatever it shows. Its title row stays where it is, and the stops scroll under it
+as one list, fading at the edge where they run on. Two rows fit the title and one stop's next departure, for a small
+"next bus" card. Outside a sections view a row is 56 pixels with 8 pixels between two, so two rows are 120 pixels.
+Held, a stop's name keeps to one line too, cut short with an ellipsis.
 
 ## Colours
 
@@ -231,6 +230,31 @@ entities:
   - sensor.helsinki_arrivals
 ```
 
+## Upgrading from 2.x
+
+A card with `height_mode`, `max_height`, `row_step`, `scroll_indicator`, `full_texts` or `show_notices` shows an error
+that names them until they are removed.
+
+- **`height_mode: fixed` with `height`** keeps its `height`, from 120 pixels up, once `height_mode` is removed. Rows in
+  the layout tab of a sections view, or `rows` elsewhere, do the same in whole rows, where a row is 64 pixels less the
+  last one's 8. A card that had `height: 440` is as tall with `rows: 7`.
+- **`height_mode: max` with `max_height`** has nothing in its place. The card follows its content, or is held to rows
+  or a height.
+- **`row_step`** has nothing in its place. The card ends on whole rows.
+- **`scroll_indicator: fade`** becomes `hide_scrollbar: true`. The other two values have nothing in their place, as the
+  stops now always fade their edge and show their scrollbar.
+- **`full_texts: true`** becomes `layout: two_lines`, which puts every destination on a line of its own. The stop's
+  notices no longer need it, as they are always shown in full.
+- **`show_notices: false`** becomes `notices: hidden`.
+
+Three things look different:
+
+- One stop, or one list with `combine`, has its name as the card's title when the card has no title of its own, and two
+  stops or more are titled "Stops". Set the title to a space for none, as before.
+- A card held to a height scrolls its stops as one list under the title, rather than each stop's later departures on
+  their own.
+- Where the data comes from has moved from the bottom of the card to the last line of a departure's popup.
+
 ## Upgrading from 1.x
 
 Nothing needs changing in the card's configuration. Three things look different:
@@ -275,8 +299,8 @@ the file the Marketplace installs and is committed to the repository.
 | `src/departures-card.ts`    | The card itself                                            |
 | `src/editor.ts`             | The visual editor                                          |
 | `src/departures.ts`         | Reading the sensors, and the times, days and colours shown |
-| `src/height.ts`             | The height modes and the height they give the card         |
-| `src/rows.ts`               | Filling whole or half rows in a sections view              |
+| `src/list-size.ts`          | The card's height in a sections view's rows, and held      |
+| `src/look.ts`               | The header row and scrolling look the cards share          |
 | `src/fade.ts`               | The fades at the edges of a scrolling list                 |
 | `src/localize/languages/`   | The card's texts, one JSON file per language               |
 | `docs/departures-format.md` | The format the card reads                                  |
