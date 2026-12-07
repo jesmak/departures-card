@@ -60,6 +60,7 @@ Every option can be set in the card's visual editor, except the three [set in YA
 | `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required   |
 | `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required   |
 | `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |            |
+| `icon`           | string  | An icon before the title, such as `mdi:bus`. On a card without a title it stands alone in the header                                                                                                                                                                           |            |
 | `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`        |
 | `layout`         | string  | How a departure is laid out. `one_line` keeps it to one line, its destination cut short when it doesn't fit. `two_lines` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                                     | `one_line` |
 | `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`     |
@@ -95,7 +96,7 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
 - **Details in a popup:** a departure's line shows only what matters at a glance. Clicking it opens a popup with the
   rest, which is its timetable time and estimate, its track or gate by name, its notice in full, and whether it is
   cancelled or has come in, in the same colours as on the card. Its last line names where the data comes from, as the
-  sensor's attribution says. Its close button, a click on the same line, a click elsewhere or Esc closes it.
+  sensor's attribution says. With stops side by side it opens over the stop its line is in. Its close button, a click on the same line, a click elsewhere or Esc closes it.
 - **The line's colour**, when the integration gives one, otherwise a colour by vehicle type.
 - **The vehicle type's icon** in the badge of a line that has no number or name of its own, such as a rural bus
   route known only by its stops.
@@ -113,8 +114,9 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
   listed after the large one within the number of departures, so the list is as long whatever has come in. The large
   one is the next arrival still to come.
 - **Which way it goes:** a plane's or a train's large departure or arrival has an icon in front of its destination or
-  origin, a plane's takeoff or landing and a train's exit or entry door. In one list of both directions (`combine`),
-  every departure and arrival has one, so they can be told apart. Buses, ships and the rest get the door there too.
+  origin, a plane's takeoff or landing and a train's arrow up for leaving or down for coming in. In one list of both
+  directions (`combine`), every departure and arrival has one, so they can be told apart. Buses, ships and the rest get
+  the arrows there too.
 - **Notices:** a notice about the departure itself, such as "Passengers are directed to train S 106", is in its popup.
   Its line tells of it with its direction icon in the theme's accent colour, or with an info sign where it has no such
   icon. The stop's own notices, such as track works with buses replacing trains, are each shown in full under its name,
@@ -128,8 +130,8 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-light.png#gh-light-mode-only" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, the departures' gates under the word Gate, and a cancelled flight with an outlined badge">
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-dark.png#gh-dark-mode-only" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, the departures' gates under the word Gate, and a cancelled flight with an outlined badge">
 
-Clicking a stop's name opens its sensor, in the title or in its heading. With `combine` the name is every stop the list
-shows, once each, with their direction when they all have the same one, and opens the first of them. Two stops or more
+A stop's name, as the card's title or in its heading, only names it and opens nothing. With `combine` the name is
+every stop the list shows, once each, with their direction when they all have the same one. Two stops or more
 are each in a panel of their own. A stop that can't be shown has a line of its own saying why.
 
 ## Sizes

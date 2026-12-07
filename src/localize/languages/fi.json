@@ -4,6 +4,7 @@
         "description": "Seuraavat lähdöt pysäkeiltä, rautatieasemilta, lentoasemilta ja satamista",
         "invalid_configuration": "Virheellinen konfiguraatio. Lisää vähintään yksi pysäkkianturi.",
         "invalid_title": "Virheellinen otsikko (title). Sen on oltava tekstiä.",
+        "invalid_icon": "Virheellinen kuvake (icon). Sen on oltava tekstiä, esimerkiksi mdi:bus.",
         "invalid_departures": "Virheellinen konfiguraatio. Lähtöjen määrän pitää olla kokonaisluku, vähintään 1.",
         "removed_options": "Nämä asetukset eivät ole enää käytössä, {options}. Poista ne. README kertoo lisää päivittämisestä.",
         "invalid_layout": "Virheellinen asettelu (layout). Sen on oltava one_line tai two_lines.",
@@ -42,6 +43,7 @@
     },
     "editor": {
         "title": "Otsikko",
+        "icon": "Kuvake",
         "title_helper": "Tyhjäksi jätettynä käytetään pysäkin nimeä, kun vain yksi anturi on lisätty kortille. Otsikko on Pysäkit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sisällöksi välilyönti.",
         "entities": "Pysäkit",
         "entities_helper": "Pysäkkianturit, kukin omana osionaan tai kaikki yhtenä listana. Kadun molemmat puolet mahtuvat samaan korttiin.",

@@ -86,39 +86,17 @@ describe("departures-card", () => {
         expect(root.querySelector("ha-card .attribution")).toBeNull();
     });
 
-    // The stop's name as the title is a button that opens its sensor, as its heading would.
-    it.each<[string, Partial<DeparturesCardConfig>, string | undefined, string | undefined, string[], string | undefined]>([
-        [
-            "one stop left untitled has its name as the title, and its subtitle beside it",
-            {},
-            "Kauppatori",
-            "keskustaan",
-            [],
-            "sensor.kauppatori",
-        ],
-        [
-            "one stop with a title of its own has its heading under it",
-            { title: "Lähdöt" },
-            "Lähdöt",
-            undefined,
-            ["Kauppatori keskustaan"],
-            undefined,
-        ],
-        [
-            "a space for a title has none, and the stop's heading",
-            { title: " " },
-            undefined,
-            undefined,
-            ["Kauppatori keskustaan"],
-            undefined,
-        ],
+    // The stop's name as the title is text only, while a stop's heading under a title opens its sensor.
+    it.each<[string, Partial<DeparturesCardConfig>, string | undefined, string | undefined, string[]]>([
+        ["one stop left untitled has its name as the title, and its subtitle beside it", {}, "Kauppatori", "keskustaan", []],
+        ["one stop with a title of its own has its heading under it", { title: "Lähdöt" }, "Lähdöt", undefined, ["Kauppatori keskustaan"]],
+        ["a space for a title has none, and the stop's heading", { title: " " }, undefined, undefined, ["Kauppatori keskustaan"]],
         [
             "two stops left untitled are Stops, each with its heading",
             { entities: [{ entity: "sensor.kauppatori", subtitle: "keskustaan" }, "sensor.works"] },
             "Pysäkit",
             undefined,
             ["Kauppatori keskustaan", "Kauppatori"],
-            undefined,
         ],
         [
             "two stops in one list left untitled have their names as the title",
@@ -126,15 +104,28 @@ describe("departures-card", () => {
             "Kauppatori",
             undefined,
             [],
-            "sensor.kauppatori",
         ],
-    ])("titles the card: %s", async (_, config, title, subtitle, headings, opens) => {
+    ])("titles the card: %s", async (_, config, title, subtitle, headings) => {
         const state = hass({ "sensor.kauppatori": [departure("a", 5)], "sensor.works": [departure("b", 6)] });
         const root = (await card(state, { entities: [{ entity: "sensor.kauppatori", subtitle: "keskustaan" }], ...config })).shadowRoot!;
         expect(root.querySelector(".look-title")?.textContent?.trim()).toBe(title);
         expect(root.querySelector(".head-sub")?.textContent?.trim()).toBe(subtitle);
         expect([...root.querySelectorAll(".heading")].map(text)).toEqual(headings);
-        expect(root.querySelector(".head-open")?.getAttribute("title") ?? undefined).toBe(opens);
+        expect(root.querySelector(".look-header button"), "nothing in the title row to click").toBeNull();
+    });
+
+    it("puts the icon before the title, with the stop's name as the title too, and alone without a title", async () => {
+        const state = hass({ "sensor.kauppatori": [departure("a", 5)], "sensor.works": [departure("b", 6)] });
+        const icon = (config: Partial<DeparturesCardConfig>) =>
+            card(state, config).then((element) =>
+                element.shadowRoot!.querySelector(".look-header > .look-disc > ha-icon")?.getAttribute("icon"),
+            );
+        expect(await icon({ icon: "mdi:bus" }), "the stop's name as the title").toBe("mdi:bus");
+        expect(await icon({ icon: "mdi:bus", title: "Lähdöt" })).toBe("mdi:bus");
+        expect(await icon({ icon: "mdi:bus", entities: ["sensor.kauppatori", "sensor.works"] })).toBe("mdi:bus");
+        expect(await icon({ title: "Lähdöt" })).toBeUndefined();
+        expect(await icon({ icon: "mdi:bus", title: " " }), "alone without a title").toBe("mdi:bus");
+        expect(await icon({ icon: "mdi:bus", title: "" })).toBe("mdi:bus");
     });
 
     it("puts two stops or more in panels, and one stop or one list in none", async () => {
@@ -146,6 +137,17 @@ describe("departures-card", () => {
         expect(await panels({ entities: ["sensor.kauppatori", "sensor.works"], combine: true })).toBe(0);
         // One sensor given twice has nothing to merge, and stays two panels.
         expect(await panels({ entities: ["sensor.kauppatori", "sensor.kauppatori"], combine: true })).toBe(2);
+    });
+
+    it("names a stop in its heading without opening anything, in a panel and under the card's own title", async () => {
+        const state = hass({ "sensor.kauppatori": [departure("a", 5)], "sensor.works": [departure("b", 6)] });
+        const panels = (await card(state, { entities: ["sensor.kauppatori", "sensor.works"] })).shadowRoot!;
+        const titled = (await card(state, { title: "Lähdöt" })).shadowRoot!;
+        expect([...panels.querySelectorAll(".heading"), ...titled.querySelectorAll(".heading")].map((heading) => heading.tagName)).toEqual([
+            "DIV",
+            "DIV",
+            "DIV",
+        ]);
     });
 
     describe("lines up a stop's destinations", () => {
@@ -570,6 +572,7 @@ describe("departures-card", () => {
         expect(() => element.setConfig(config({ layout: "full" }))).toThrow(translate(browserLanguage(), "common.invalid_layout"));
         expect(() => element.setConfig(config({ notices: true }))).toThrow(translate(browserLanguage(), "common.invalid_notices"));
         expect(() => element.setConfig(config({ title: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_title"));
+        expect(() => element.setConfig(config({ icon: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_icon"));
         // Left empty in YAML, each is its default.
         expect(() => element.setConfig(config({ layout: null, notices: null }))).not.toThrow();
     });
@@ -598,7 +601,7 @@ describe("departures-card", () => {
     // Every text the card can cut short carries its own text as a tooltip, in every state, so it shows in full when the
     // mouse is over it whenever it is cut: the title, the stop's name and subtitle, the next departure's destination and
     // the later departures' destinations. A departure's notice is in its popup, and the sign that tells of it carries it
-    // as a tooltip too. The heading itself names the sensor it opens. A stop's notices are never cut.
+    // as a tooltip too. A stop's notices are never cut.
     const kauppatori = { entity: "sensor.kauppatori", name: "Kauppatori", subtitle: "keskustaan" };
     const asema = { entity: "sensor.works", name: "Asema" };
     it.each<
@@ -688,7 +691,6 @@ describe("departures-card", () => {
         expect(root.querySelector(".look-title")?.getAttribute("title")).toBe("Lähdöt");
         expect(root.querySelector(".next .headsign")?.getAttribute("title") ?? null).toBe(shown ? "Koskela" : null);
         const heading = root.querySelector(".heading")!;
-        expect(heading.getAttribute("title")).toBe("sensor.kauppatori");
         expect(heading.querySelector(".name")?.getAttribute("title")).toBe(name);
         expect(heading.querySelector(".subtitle")?.getAttribute("title") ?? null).toBe(subtitle);
         const titles = (selector: string) => [...root.querySelectorAll(selector)].map((element) => element.getAttribute("title"));
@@ -702,7 +704,6 @@ describe("departures-card", () => {
 
     it("carries the stop's name and subtitle as tooltips when the stop is the title", async () => {
         const root = (await card(hass({ "sensor.kauppatori": [departure("a", 5)] }), { entities: [kauppatori], rows: 5 })).shadowRoot!;
-        expect(root.querySelector(".head-open")?.getAttribute("title")).toBe("sensor.kauppatori");
         expect(root.querySelector(".look-title")?.getAttribute("title")).toBe("Kauppatori");
         expect(root.querySelector(".head-sub")?.getAttribute("title")).toBe("keskustaan");
     });
@@ -766,7 +767,7 @@ describe("the card's height", () => {
     });
 
     // In a masonry view's 50 px: held, its height; otherwise the title (32 + 40 for the padding and the gaps) and each
-    // stop's heading (30), next departure (44, on two lines 68), divider (16) and later rows (32, on two lines 48), with 18
+    // stop's heading (30), next departure (44, on two lines 68), divider (10) and later rows (32, on two lines 48), with 18
     // more for a panel.
     it.each<[string, Partial<DeparturesCardConfig>, number]>([
         ["held to rows", { rows: 5 }, 7],
@@ -888,7 +889,7 @@ describe("the editor", () => {
 
     it("writes only what differs from the defaults, and the stops compacted", () => {
         const form = formData({ type: "custom:departures-card", entities: ["sensor.a"] });
-        expect(configFromForm({ ...form, title: "", entities: [{ entity: "sensor.a" }] } as never)).toEqual({
+        expect(configFromForm({ ...form, title: "", icon: "", entities: [{ entity: "sensor.a" }] } as never)).toEqual({
             type: "custom:departures-card",
             entities: ["sensor.a"],
         });
@@ -1041,7 +1042,7 @@ describe("a departure's popup", () => {
         expect(text(popup)).toBe("55 Malaga Tila Maassa Aikataulu 16.54 Alue 2B Digitransit, CC BY 4.0");
     });
 
-    it("tones the door a bus gets in a list of both directions as a plane's icon", async () => {
+    it("tones the arrow a bus gets in a list of both directions as a plane's icon", async () => {
         const state = hass({
             "sensor.kauppatori": [
                 departure("a", 4),
@@ -1052,12 +1053,12 @@ describe("a departure's popup", () => {
         });
         state.states["sensor.east"]!.attributes.direction = "arrivals";
         const root = (await card(state, { entities: ["sensor.kauppatori", "sensor.east"], combine: true, departures: 6 })).shadowRoot!;
-        const doors = [...root.querySelectorAll(".row .direction")].map((icon) => `${icon.getAttribute("icon")} ${icon.className}`);
-        expect(doors).toEqual([
-            "mdi:location-enter direction landed",
-            "mdi:location-exit direction noted",
-            "mdi:location-enter direction ",
-            "mdi:location-exit direction ",
+        const arrows = [...root.querySelectorAll(".row .direction")].map((icon) => `${icon.getAttribute("icon")} ${icon.className}`);
+        expect(arrows).toEqual([
+            "mdi:arrow-down-circle-outline direction landed",
+            "mdi:arrow-up-circle-outline direction noted",
+            "mdi:arrow-down-circle-outline direction ",
+            "mdi:arrow-up-circle-outline direction ",
         ]);
     });
 
@@ -1126,6 +1127,22 @@ describe("a departure's popup", () => {
         const popup = await open(element, opener);
         await new Promise((resolve) => setTimeout(resolve));
         expect([popup.style.left, popup.style.width]).toEqual(expected);
+    });
+
+    // An 820 px card from 0 with two panels side by side, the second from 422 and 388 px wide.
+    it("opens centred on the panel its line is in, when the stops are side by side", async () => {
+        const state = flights();
+        state.states["sensor.works"] = { ...state.states["sensor.kauppatori"]!, entity_id: "sensor.works" };
+        const element = await card(state, { entities: ["sensor.kauppatori", "sensor.works"] });
+        const root = element.shadowRoot!;
+        root.querySelector<HTMLElement>("ha-card")!.getBoundingClientRect = () => ({ left: 0, width: 820, top: 0, bottom: 300 }) as DOMRect;
+        const panel = root.querySelectorAll<HTMLElement>("section.panel")[1]!;
+        panel.getBoundingClientRect = () => ({ left: 422, width: 388, top: 0, bottom: 300 }) as DOMRect;
+        panel.querySelector<HTMLElement>(".next")!.getBoundingClientRect = () => ({ left: 430, top: 100, bottom: 140 }) as DOMRect;
+        const popup = await open(element, "section.panel:last-child .next");
+        await new Promise((resolve) => setTimeout(resolve));
+        // (388 - 360) / 2 = 14 px in from the panel's edge.
+        expect([popup.style.left, popup.style.width]).toEqual(["436px", "360px"]);
     });
 
     it("opens with one click after the card has been off the page with its popup showing", async () => {
