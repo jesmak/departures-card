@@ -1522,17 +1522,6 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         align-self: center;
     }
 
-    .l-alert {
-        --mdc-icon-size: 16px;
-        display: inline-flex;
-        vertical-align: -3px;
-        margin-inline-end: 6px;
-    }
-
-    .rest-short .l-alert {
-        margin-inline-end: 0;
-    }
-
     /* line: one row of a sections view, as package-tracker-card's. */
     ha-card.line {
         box-sizing: border-box;
@@ -1541,14 +1530,9 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         overflow: hidden;
     }
 
+    /* The row is the shared look-line, drawn as a button, as a tap opens the departure. */
     .l-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
         width: 100%;
-        height: 100%;
-        box-sizing: border-box;
-        padding: 12px;
         border: none;
         background: none;
         color: inherit;
@@ -1569,17 +1553,7 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         outline-offset: -2px;
     }
 
-    .l-main {
-        flex: 0 1 auto;
-        min-width: 0;
-        font-size: 16px;
-        line-height: 24px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .l-main.l-msg {
+    .l-msg {
         color: var(--secondary-text-color);
     }
 
@@ -1593,52 +1567,8 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         white-space: nowrap;
     }
 
-    /* The rest in words and as icons lie in one cell, the hidden one keeping its width, so the words can be measured
-       for whether they fit whichever is shown. Its basis is 0, so the destination has the first claim on the room. */
-    .l-rest {
-        flex: 1 1 0;
-        min-width: 0;
-        display: grid;
-        justify-items: end;
-        font-size: 13px;
-        line-height: 20px;
-        color: var(--secondary-text-color);
-    }
-
-    .rest-long,
-    .rest-short {
-        grid-area: 1 / 1;
-        max-width: 100%;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .rest-short {
-        display: flex;
-        gap: 10px;
-        visibility: hidden;
-    }
-
-    .fit-icons .rest-long,
-    .fit-none .rest-long {
-        visibility: hidden;
-    }
-
-    .fit-icons .rest-short {
-        visibility: visible;
-    }
-
-    .rest-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
-        --mdc-icon-size: 16px;
-    }
-
-    .rest-item ha-icon {
-        display: flex;
+    .alert.look-rest-icon {
+        flex: none;
     }
 `)();
 
@@ -1736,11 +1666,147 @@ var lookScroll = /* @__PURE__ */ (() => i`
 function markBar(host, scroller) {
   host.style.setProperty("--look-bar", `${scroller ? scroller.offsetWidth - scroller.clientWidth : 0}px`);
 }
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    .look-line-iconic .look-line-label {
+        display: none;
+    }
+`)();
+function lineRest(parts, fit) {
+  const icon = (part) => {
+    const title = part.title ?? part.long ?? "";
+    return b2`<ha-icon
+            class="look-rest-icon ${part.tone ?? ""}"
+            icon=${part.icon ?? ""}
+            title=${title}
+            aria-label=${title}
+        ></ha-icon>`;
+  };
+  const worded = parts.filter((part) => part.long);
+  return b2`<span class="look-line-rest">
+        <span class="look-rest-long" aria-hidden=${fit.rest === "words" ? "false" : "true"}
+            >${parts.filter((part) => !part.long && part.icon).map(icon)}${worded.map(
+    (part, index) => b2`${index ? " \xB7 " : ""}<span class=${part.tone ?? ""} title=${part.title ?? A}>${part.long}</span>`
+  )}</span
+        >
+        <span class="look-rest-short" aria-hidden=${fit.rest === "icons" ? "false" : "true"}>
+            ${parts.filter((part) => part.icon && !part.minor).map(
+    (part) => part.long || part.short !== void 0 ? b2`<span
+                              class="look-rest-item ${part.tone ?? ""}"
+                              title=${part.title ?? part.long ?? ""}
+                              aria-label=${part.title ?? part.long ?? ""}
+                              ><ha-icon icon=${part.icon}></ha-icon>${part.short ?? A}</span
+                          >` : icon(part)
+  )}
+        </span>
+    </span>`;
+}
+var SLACK_PX = 0.01;
+function measureLine(root, drawn) {
+  const cut = (part) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX;
+  const empty = (part) => !part || !part.textContent?.trim() && !part.childElementCount;
+  const main = root.querySelector(".look-line-main");
+  const text = root.querySelector(".look-line-label");
+  let label = drawn.label;
+  if (text && main) {
+    if (label) {
+      text.dataset.width = String(text.offsetWidth);
+      label = !cut(main);
+    } else {
+      const free = root.querySelector(".look-line-rest")?.clientWidth ?? 0;
+      label = !cut(main) && free >= Number(text.dataset.width ?? Infinity);
+    }
+  }
+  const long = root.querySelector(".look-rest-long");
+  const short = root.querySelector(".look-rest-short");
+  const rest = empty(long) || !cut(long) ? "words" : !empty(short) && !cut(short) ? "icons" : "none";
+  return { rest, label };
+}
 
 // src/departures-card.ts
 var MIN_ROWS = 2;
 var NARROW_PX = 400;
-var SLACK_PX = 0.01;
+var SLACK_PX2 = 0.01;
 var px = (value) => parseFloat(value) || 0;
 function hasPopovers() {
   return "showPopover" in HTMLElement.prototype;
@@ -1773,13 +1839,18 @@ var DeparturesCard = class extends i4 {
   constructor() {
     super();
     this.narrow = false;
-    this.lineFit = "words";
+    this.lineFit = { rest: "words", label: true };
+    this.subBelow = false;
     /** The departures drawn, by their keys, for the popup. */
     this.shown = /* @__PURE__ */ new Map();
     /** The stops' notices behind their buttons, by their popups' keys. */
     this.noticeSets = /* @__PURE__ */ new Map();
     this.hideDetails = () => this.renderRoot.querySelector(".details")?.hidePopover();
-    this.resizes = new ResizeObserver(() => this.measureSoon());
+    // A new width may fit compact's subtitle in the header again, so it goes back there to be measured.
+    this.resizes = new ResizeObserver(() => {
+      this.subBelow = false;
+      this.measureSoon();
+    });
     /**
      * A click outside closes the popup before the click itself arrives. One on the popup's own line would open it
      * again, so that line is remembered until the click is over.
@@ -1932,7 +2003,7 @@ var DeparturesCard = class extends i4 {
         this.narrow = !this.narrow;
         return;
       }
-      if (this.fitLine()) {
+      if (this.fitLine() || this.fitHeader()) {
         return;
       }
       this.alignBadges();
@@ -1958,12 +2029,12 @@ var DeparturesCard = class extends i4 {
     const style = getComputedStyle(card);
     if (!stops) {
       const end = card.lastElementChild?.getBoundingClientRect().bottom ?? box.top;
-      card.style.minHeight = `${filledHeights(end - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX, 0, 0).card}px`;
+      card.style.minHeight = `${filledHeights(end - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX2, 0, 0).card}px`;
       return;
     }
     const listBox = stops.getBoundingClientRect();
     const tall = stops.scrollHeight > stops.clientHeight ? stops.scrollHeight : listBox.height;
-    const rest = listBox.top - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX;
+    const rest = listBox.top - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX2;
     card.style.minHeight = `${filledHeights(rest, tall, Infinity).card}px`;
   }
   /**
@@ -2056,7 +2127,7 @@ var DeparturesCard = class extends i4 {
                   ${this.headerIcon()}
                   <div class="head-text">
                       <span class="look-title" title=${stop.name}>${stop.name}</span>
-                      ${stop.subtitle ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
+                      ${stop.subtitle && (layout === "full" || !this.subBelow) ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
                   </div>
                   ${layout === "full" ? this.noticeButton(stop) : A}
               </div>` : header !== void 0 ? b2`<div class="look-header">${this.headerIcon()}<span class="look-title" title=${header}>${header}</span></div>` : A;
@@ -2494,14 +2565,14 @@ var DeparturesCard = class extends i4 {
   }
   /**
    * A compact row: the next departure's badge, its destination with the stop's name and subtitle under it, and its
-   * countdown with the next time under it. The stop and its subtitle are named only where the header doesn't already.
+   * countdown with the next time under it. The stop is named only where the header doesn't already.
    */
   compactRow(stop, named) {
     const { next, then, key } = this.picked(stop);
     if (!next || !key) {
       return b2`<div class="c-row c-msg">${this.emptyText(stop)}</div>`;
     }
-    const sub = named ? "" : [stop.name, stop.subtitle].filter(Boolean).join(" \xB7 ");
+    const sub = named ? this.subBelow ? stop.subtitle : "" : [stop.name, stop.subtitle].filter(Boolean).join(" \xB7 ");
     return b2`<button class="c-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
             ${this.badge(next, "large")}
             <span class="c-what">
@@ -2522,13 +2593,14 @@ var DeparturesCard = class extends i4 {
   renderLine(stops) {
     const picks = stops.map((stop) => this.picked(stop));
     const first = soonest(picks.map((pick) => pick.next));
-    const fit = `fit-${this.lineFit}`;
+    const fit = `look-fit-${this.lineFit.rest}`;
     if (first < 0) {
       const text = stops.length ? this.emptyText(stops.find((stop) => stop.problems.length) ?? stops[0]) : this.text("common.no_entities");
       const icon2 = this.config?.icon || MODE_ICONS.other;
-      return b2`<ha-card class="line ${fit}">
-                <div class="l-row">
-                    <span class="look-disc"><ha-icon icon=${icon2}></ha-icon></span><span class="l-main l-msg" title=${text}>${text}</span>
+      return b2`<ha-card class="line">
+                <div class="l-row look-line">
+                    <span class="look-disc"><ha-icon icon=${icon2}></ha-icon></span
+                    ><span class="look-line-main l-msg" title=${text}>${text}</span>
                 </div>
             </ha-card>`;
     }
@@ -2537,51 +2609,46 @@ var DeparturesCard = class extends i4 {
       return b2``;
     }
     const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next);
+    const problems = stops.flatMap((stop) => stop.problems);
+    const alert = problems.length ? [{ icon: "mdi:alert-outline", tone: "alert", title: problems.join("\n") }] : [];
     const parts = others.length ? others.map((other) => ({
       long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
       short: this.countdownText(other),
       icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other
     })) : then ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }] : [];
     const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
-    const alert = this.alert(
-      stops.flatMap((stop) => stop.problems),
-      "l-alert"
-    );
-    return b2`<ha-card class="line ${fit}">
-            <button class="l-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+    return b2`<ha-card class="line">
+            <button class="l-row look-line ${fit}" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                 <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
-                <span class="l-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
+                <span class="look-line-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
                 <span class="l-count">${this.countdownText(next)}</span>
-                <span class="l-rest">
-                    <span class="rest-long" aria-hidden=${this.lineFit === "words" ? "false" : "true"}
-                        >${alert}${parts.map((part) => part.long).join(" \xB7 ")}</span
-                    >
-                    <span class="rest-short" aria-hidden=${this.lineFit === "icons" ? "false" : "true"}>
-                        ${alert}
-                        ${parts.map(
-      (part) => part.short && part.icon ? b2`<span class="rest-item" title=${part.long}><ha-icon icon=${part.icon}></ha-icon>${part.short}</span>` : A
-    )}
-                    </span>
-                </span>
+                ${lineRest([...alert, ...parts], this.lineFit)}
             </button>
         </ha-card>`;
   }
   /**
-   * `line` says the rest in words while they fit beside the destination and countdown, then as icons with their
-   * countdowns, and then not at all. Both are always laid out, so each can be measured whichever is shown. True when the
-   * fit changed, as the next render measures again.
+   * Moves compact's subtitle under the destination when the header row cuts it or the stop's name beside it. True
+   * when it moved, as the next render measures again.
    */
+  fitHeader() {
+    if (this.layoutOf() !== "compact" || this.subBelow) {
+      return false;
+    }
+    const cut = (part) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX2;
+    const sub = this.renderRoot.querySelector(".look-header .head-sub");
+    if (sub && (cut(sub) || cut(this.renderRoot.querySelector(".look-header .look-title")))) {
+      this.subBelow = true;
+      return true;
+    }
+    return false;
+  }
+  /** Measures the line, as `measureLine()` says. True when its fit changed, as the next render measures again. */
   fitLine() {
     if (this.layoutOf() !== "line") {
       return false;
     }
-    const fits = (selector) => {
-      const part = this.renderRoot.querySelector(selector);
-      return !part || !part.textContent?.trim() || part.scrollWidth <= part.clientWidth + SLACK_PX;
-    };
-    const short = this.renderRoot.querySelector(".rest-short");
-    const fit = fits(".rest-long") ? "words" : short?.childElementCount && fits(".rest-short") ? "icons" : "none";
-    if (fit !== this.lineFit) {
+    const fit = measureLine(this.renderRoot, this.lineFit);
+    if (fit.rest !== this.lineFit.rest || fit.label !== this.lineFit.label) {
       this.lineFit = fit;
       return true;
     }
@@ -2673,6 +2740,7 @@ var DeparturesCard = class extends i4 {
     return [
       lookHeader,
       lookScroll,
+      lookLine,
       layoutStyles,
       i`
                 /* The card is the container its stops measure, so two sit side by side by the card's own width. */
@@ -3531,6 +3599,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "lineFit", 2);
+__decorateClass([
+  r5()
+], DeparturesCard.prototype, "subBelow", 2);
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "open", 2);
