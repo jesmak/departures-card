@@ -55,17 +55,17 @@ you make one, give its repository the topic too. A template entity can write the
 
 Every option can be set in the card's visual editor, except the three [set in YAML only](#options-set-in-yaml-only).
 
-| Name             | Type    | Description                                                                                                                                                                                                                                                                    | Default    |
-| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required   |
-| `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required   |
-| `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |            |
-| `icon`           | string  | An icon before the title, such as `mdi:bus`. On a card without a title it stands alone in the header                                                                                                                                                                           |            |
-| `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`        |
-| `layout`         | string  | How a departure is laid out. `one_line` keeps it to one line, its destination cut short when it doesn't fit. `two_lines` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                                     | `one_line` |
-| `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`     |
-| `notices`        | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`    |
-| `combine`        | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`    |
+| Name             | Type    | Description                                                                                                                                                                                                                                                                    | Default     |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required    |
+| `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required    |
+| `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |             |
+| `icon`           | string  | An icon before the title, such as `mdi:bus`. On a card without a title it stands alone in the header                                                                                                                                                                           |             |
+| `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`         |
+| `destination`    | string  | Where a departure's destination goes. `same_line` keeps the departure to one line, its destination cut short when it doesn't fit. `own_line` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                 | `same_line` |
+| `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`      |
+| `notices`        | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`     |
+| `combine`        | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`     |
 
 Each item of `entities` is an entity id, or an object with these keys:
 
@@ -116,7 +116,7 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
 - **Which way it goes:** a plane's or a train's large departure or arrival has an icon in front of its destination or
   origin, a plane's takeoff or landing and a train's arrow up for leaving or down for coming in. In one list of both
   directions (`combine`), every departure and arrival has one, so they can be told apart. Buses, ships and the rest get
-  the arrows there too. With `layout: two_lines` the icon is beside the line's badge instead, as the destination has a
+  the arrows there too. With `destination: own_line` the icon is beside the line's badge instead, as the destination has a
   line of its own.
 - **Notices:** a notice about the departure itself, such as "Passengers are directed to train S 106", is in its popup.
   Its line tells of it with its direction icon in the theme's accent colour, or with an info sign where it has no such
@@ -143,8 +143,8 @@ width. A line known by a long name rather than a number wraps inside its badge. 
 gates are never cut.
 
 A departure's height never comes from what it says, so the card's height comes from how many departures it shows. With
-`layout: one_line` a departure is one line, and a destination that doesn't fit beside the rest is cut short. With
-`layout: two_lines` the destination has a line of its own under the rest, the width of the card, so a long name fits on
+`destination: same_line` a departure is one line, and a destination that doesn't fit beside the rest is cut short. With
+`destination: own_line` the destination has a line of its own under the rest, the width of the card, so a long name fits on
 a narrow card, at the cost of half again as much height. Only a destination longer than the whole card is cut there. A
 destination cut short shows in full when the mouse is over it, and a departure's popup has it in full.
 
@@ -154,8 +154,8 @@ always shown in full.
 
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-light.png#gh-light-mode-only" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-dark.png#gh-dark-mode-only" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-light.png#gh-light-mode-only" width="330" alt="The same bus stop with layout two_lines, each destination on a line of its own under the departure's time and line">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-dark.png#gh-dark-mode-only" width="330" alt="The same bus stop with layout two_lines, each destination on a line of its own under the departure's time and line">
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-light.png#gh-light-mode-only" width="330" alt="The same bus stop with destination own_line, each destination on a line of its own under the departure's time and line">
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-dark.png#gh-dark-mode-only" width="330" alt="The same bus stop with destination own_line, each destination on a line of its own under the departure's time and line">
 
 The card's height follows its content, as long as nothing holds it, and in a sections view it always ends on a whole
 row.
@@ -246,7 +246,7 @@ that names them until they are removed.
 - **`row_step`** has nothing in its place. The card ends on whole rows.
 - **`scroll_indicator: fade`** becomes `hide_scrollbar: true`. The other two values have nothing in their place, as the
   stops now always fade their edge and show their scrollbar.
-- **`full_texts: true`** becomes `layout: two_lines`, which puts every destination on a line of its own. The stop's
+- **`full_texts: true`** becomes `destination: own_line`, which puts every destination on a line of its own. The stop's
   notices no longer need it, as they are always shown in full.
 - **`show_notices: false`** becomes `notices: hidden`.
 

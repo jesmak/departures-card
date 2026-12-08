@@ -7,7 +7,7 @@
         "invalid_icon": "Invalid icon. It must be text, such as mdi:bus.",
         "invalid_departures": "Invalid configuration. The number of departures must be a whole number, at least 1.",
         "removed_options": "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
-        "invalid_layout": "Invalid layout. It must be one_line or two_lines.",
+        "invalid_destination": "Invalid destination. It must be same_line or own_line.",
         "invalid_notices": "Invalid notices. It must be shown, button or hidden.",
         "invalid_rows": "Invalid rows. It must be a whole number of at least {min}.",
         "invalid_height": "Invalid height. It must be a number of pixels, at least {min}.",
@@ -60,10 +60,10 @@
         "notices_shown": "In full under the stop's name",
         "notices_button": "Behind a button by the stop's name",
         "notices_hidden": "Hidden",
-        "layout": "Layout",
-        "layout_helper": "Two lines put a departure's destination on a line of its own, so long names fit on a narrow card",
-        "layout_one_line": "One line",
-        "layout_two_lines": "Two lines",
+        "destination": "Destination",
+        "destination_helper": "On a line of its own, long names fit on a narrow card",
+        "destination_same_line": "On the same line",
+        "destination_own_line": "On a line of its own",
         "combine": "Show as one list",
         "combine_helper": "Every stop's departures and arrivals in one list in time order"
     }

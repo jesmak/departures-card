@@ -335,7 +335,7 @@
             "card": {
                 "type": "custom:departures-card",
                 "entities": ["sensor.hameenkatu_tke0002"],
-                "layout": "two_lines"
+                "destination": "own_line"
             }
         },
         {

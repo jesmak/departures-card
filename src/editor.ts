@@ -1,6 +1,6 @@
 /**
  * The card's visual editor, one column: the title, the stops with their headings, how many departures each shows,
- * the layout, cancelled ones, notices and whether the stops are one list. Its `rows`, `height` and `hide_scrollbar` are
+ * where the destination goes, cancelled ones, notices and whether the stops are one list. Its `rows`, `height` and `hide_scrollbar` are
  * set in YAML only, as a sections view's layout tab sets the card's height, as on the other list cards.
  */
 import { LitElement, css, html, nothing } from "lit";
@@ -11,7 +11,7 @@ import { DEFAULT_DEPARTURES } from "./const";
 import { departuresSensors, sectionsOf } from "./departures";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
-import { LAYOUTS, NOTICE_MODES } from "./types";
+import { DESTINATIONS, NOTICE_MODES } from "./types";
 import type { DeparturesCardConfig, SectionConfig } from "./types";
 
 interface SchemaEntry {
@@ -22,7 +22,7 @@ const DEFAULTS: Record<string, unknown> = {
     departures: DEFAULT_DEPARTURES,
     show_cancelled: true,
     notices: "shown",
-    layout: "one_line",
+    destination: "same_line",
     combine: false,
 };
 
@@ -58,8 +58,10 @@ function optionsSchema(text: (key: string) => string) {
     return [
         { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
         {
-            name: "layout",
-            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
+            name: "destination",
+            selector: {
+                select: { mode: "dropdown", options: DESTINATIONS.map((value) => ({ value, label: text(`editor.destination_${value}`) })) },
+            },
         },
         { name: "show_cancelled", selector: { boolean: {} } },
         {

@@ -7,7 +7,7 @@
         "invalid_icon": "Virheellinen kuvake (icon). Sen on oltava tekstiä, esimerkiksi mdi:bus.",
         "invalid_departures": "Virheellinen konfiguraatio. Lähtöjen määrän pitää olla kokonaisluku, vähintään 1.",
         "removed_options": "Nämä asetukset eivät ole enää käytössä, {options}. Poista ne. README kertoo lisää päivittämisestä.",
-        "invalid_layout": "Virheellinen asettelu (layout). Sen on oltava one_line tai two_lines.",
+        "invalid_destination": "Virheellinen määränpään paikka (destination). Sen on oltava same_line tai own_line.",
         "invalid_notices": "Virheellinen tiedotteiden näyttötapa (notices). Sen on oltava shown, button tai hidden.",
         "invalid_rows": "Virheellinen rivimäärä (rows). Sen on oltava kokonaisluku, vähintään {min}.",
         "invalid_height": "Virheellinen korkeus (height). Sen on oltava luku pikseleinä, vähintään {min}.",
@@ -60,10 +60,10 @@
         "notices_shown": "Kokonaan pysäkin nimen alla",
         "notices_button": "Painikkeen takana pysäkin nimen vieressä",
         "notices_hidden": "Piilotettu",
-        "layout": "Asettelu",
-        "layout_helper": "Kahdella rivillä lähdön määränpää on omalla rivillään, jolloin pitkätkin nimet mahtuvat kapeaan korttiin",
-        "layout_one_line": "Yksi rivi",
-        "layout_two_lines": "Kaksi riviä",
+        "destination": "Määränpää",
+        "destination_helper": "Omalla rivillään pitkätkin nimet mahtuvat kapeaan korttiin",
+        "destination_same_line": "Samalla rivillä",
+        "destination_own_line": "Omalla rivillään",
         "combine": "Näytä yhtenä listana",
         "combine_helper": "Kaikkien pysäkkien lähdöt ja saapumiset yhdessä listassa aikajärjestyksessä"
     }

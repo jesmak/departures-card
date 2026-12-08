@@ -32,7 +32,7 @@ import type { HassEntity, HomeAssistant } from "./hass";
 import { cardSize, filledHeights, gridRows, heightStyle, removedOptions, rowsHeight, validHeight, validRows } from "./list-size";
 import { lookHeader, lookScroll, markBar } from "./look";
 import { browserLanguage, translate } from "./localize/localize";
-import { LAYOUTS, NOTICE_MODES } from "./types";
+import { DESTINATIONS, NOTICE_MODES } from "./types";
 import type { Departure, DeparturesCardConfig, NoticeMode, SectionConfig, ShownDeparture } from "./types";
 
 /**
@@ -69,7 +69,7 @@ const DIRECTION_ICONS: Record<string, { departing: string; arriving: string }> =
     train: DOORS,
 };
 
-/** The card's own options that 3.0.0 took away: full_texts for `layout`, show_notices for `notices`. */
+/** The card's own options that 3.0.0 took away: full_texts for `destination`, show_notices for `notices`. */
 const OWN_REMOVED_OPTIONS = ["full_texts", "show_notices"];
 
 /** A stop as the card draws it: what heads it, the sensor its heading opens, its notices, and the rest. */
@@ -178,13 +178,13 @@ export class DeparturesCard extends LitElement {
         if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
             throw new Error(translate(browserLanguage(), "common.invalid_departures"));
         }
-        // The card's own options gone in 3.0.0, for layout and notices, after the list cards' shared ones.
+        // The card's own options gone in 3.0.0, for destination and notices, after the list cards' shared ones.
         const removed = [...removedOptions(config), ...OWN_REMOVED_OPTIONS.filter((name) => name in config)];
         if (removed.length > 0) {
             throw new Error(translate(browserLanguage(), "common.removed_options").replace("{options}", removed.join(", ")));
         }
-        if (config.layout != null && !LAYOUTS.includes(config.layout)) {
-            throw new Error(translate(browserLanguage(), "common.invalid_layout"));
+        if (config.destination != null && !DESTINATIONS.includes(config.destination)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_destination"));
         }
         if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
             throw new Error(translate(browserLanguage(), "common.invalid_notices"));
@@ -227,7 +227,7 @@ export class DeparturesCard extends LitElement {
         }
         const rows = this.config.departures ?? DEFAULT_DEPARTURES;
         const stops = this.combines ? 1 : Math.max(1, sectionsOf(this.config.entities).length);
-        const two = this.config.layout === "two_lines";
+        const two = this.config.destination === "own_line";
         const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 10 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
         return Math.ceil((32 + 40 + stops * stop) / 50);
     }
@@ -425,7 +425,7 @@ export class DeparturesCard extends LitElement {
         const header = !stop && (title || this.config.icon) ? (title ?? "") : undefined;
         const classes = [
             heightStyle(this.config, this.layout) ? "held" : "follows",
-            this.config.layout === "two_lines" && "two-lines",
+            this.config.destination === "own_line" && "two-lines",
             this.narrow && "narrow",
             this.panels && "panels",
             (header !== undefined || stop) && "titled",
@@ -668,7 +668,7 @@ export class DeparturesCard extends LitElement {
                 : minutes < 1
                   ? this.text("common.now")
                   : html`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
-        const beside = this.config?.layout === "two_lines";
+        const beside = this.config?.destination === "own_line";
         return html`
             <button class="next" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
                 <span class="countdown">${countdown}</span>
@@ -692,7 +692,7 @@ export class DeparturesCard extends LitElement {
     private row(departure: ShownDeparture, key: string, mixed: boolean): TemplateResult {
         const cancelled = !!departure.cancelled;
         const arrived = !cancelled && !!departure.arrived;
-        const beside = this.config?.layout === "two_lines";
+        const beside = this.config?.destination === "own_line";
         return html`
             <button
                 class="row ${cancelled ? "cancelled" : ""} ${arrived ? "came-in" : ""}"
