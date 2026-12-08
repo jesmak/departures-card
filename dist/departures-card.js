@@ -833,7 +833,7 @@ var en_default = {
     invalid_icon: "Invalid icon. It must be text, such as mdi:bus.",
     invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
-    invalid_layout: "Invalid layout. It must be one_line or two_lines.",
+    invalid_destination: "Invalid destination. It must be same_line or own_line.",
     invalid_notices: "Invalid notices. It must be shown, button or hidden.",
     invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
     invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
@@ -886,10 +886,10 @@ var en_default = {
     notices_shown: "In full under the stop's name",
     notices_button: "Behind a button by the stop's name",
     notices_hidden: "Hidden",
-    layout: "Layout",
-    layout_helper: "Two lines put a departure's destination on a line of its own, so long names fit on a narrow card",
-    layout_one_line: "One line",
-    layout_two_lines: "Two lines",
+    destination: "Destination",
+    destination_helper: "On a line of its own, long names fit on a narrow card",
+    destination_same_line: "On the same line",
+    destination_own_line: "On a line of its own",
     combine: "Show as one list",
     combine_helper: "Every stop's departures and arrivals in one list in time order"
   }
@@ -905,7 +905,7 @@ var fi_default = {
     invalid_icon: "Virheellinen kuvake (icon). Sen on oltava teksti\xE4, esimerkiksi mdi:bus.",
     invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. README kertoo lis\xE4\xE4 p\xE4ivitt\xE4misest\xE4.",
-    invalid_layout: "Virheellinen asettelu (layout). Sen on oltava one_line tai two_lines.",
+    invalid_destination: "Virheellinen m\xE4\xE4r\xE4np\xE4\xE4n paikka (destination). Sen on oltava same_line tai own_line.",
     invalid_notices: "Virheellinen tiedotteiden n\xE4ytt\xF6tapa (notices). Sen on oltava shown, button tai hidden.",
     invalid_rows: "Virheellinen rivim\xE4\xE4r\xE4 (rows). Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
     invalid_height: "Virheellinen korkeus (height). Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
@@ -958,10 +958,10 @@ var fi_default = {
     notices_shown: "Kokonaan pys\xE4kin nimen alla",
     notices_button: "Painikkeen takana pys\xE4kin nimen vieress\xE4",
     notices_hidden: "Piilotettu",
-    layout: "Asettelu",
-    layout_helper: "Kahdella rivill\xE4 l\xE4hd\xF6n m\xE4\xE4r\xE4np\xE4\xE4 on omalla rivill\xE4\xE4n, jolloin pitk\xE4tkin nimet mahtuvat kapeaan korttiin",
-    layout_one_line: "Yksi rivi",
-    layout_two_lines: "Kaksi rivi\xE4",
+    destination: "M\xE4\xE4r\xE4np\xE4\xE4",
+    destination_helper: "Omalla rivill\xE4\xE4n pitk\xE4tkin nimet mahtuvat kapeaan korttiin",
+    destination_same_line: "Samalla rivill\xE4",
+    destination_own_line: "Omalla rivill\xE4\xE4n",
     combine: "N\xE4yt\xE4 yhten\xE4 listana",
     combine_helper: "Kaikkien pys\xE4kkien l\xE4hd\xF6t ja saapumiset yhdess\xE4 listassa aikaj\xE4rjestyksess\xE4"
   }
@@ -1002,7 +1002,7 @@ function browserLanguage() {
 }
 
 // src/types.ts
-var LAYOUTS = ["one_line", "two_lines"];
+var DESTINATIONS = ["same_line", "own_line"];
 var NOTICE_MODES = ["shown", "button", "hidden"];
 
 // src/editor.ts
@@ -1010,7 +1010,7 @@ var DEFAULTS = {
   departures: DEFAULT_DEPARTURES,
   show_cancelled: true,
   notices: "shown",
-  layout: "one_line",
+  destination: "same_line",
   combine: false
 };
 function stopsSchema(hass, text) {
@@ -1043,8 +1043,10 @@ function optionsSchema(text) {
   return [
     { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
     {
-      name: "layout",
-      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
+      name: "destination",
+      selector: {
+        select: { mode: "dropdown", options: DESTINATIONS.map((value) => ({ value, label: text(`editor.destination_${value}`) })) }
+      }
     },
     { name: "show_cancelled", selector: { boolean: {} } },
     {
@@ -1527,8 +1529,8 @@ var DeparturesCard = class extends i4 {
     if (removed.length > 0) {
       throw new Error(translate(browserLanguage(), "common.removed_options").replace("{options}", removed.join(", ")));
     }
-    if (config.layout != null && !LAYOUTS.includes(config.layout)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_layout"));
+    if (config.destination != null && !DESTINATIONS.includes(config.destination)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_destination"));
     }
     if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
       throw new Error(translate(browserLanguage(), "common.invalid_notices"));
@@ -1567,7 +1569,7 @@ var DeparturesCard = class extends i4 {
     }
     const rows = this.config.departures ?? DEFAULT_DEPARTURES;
     const stops = this.combines ? 1 : Math.max(1, sectionsOf(this.config.entities).length);
-    const two = this.config.layout === "two_lines";
+    const two = this.config.destination === "own_line";
     const stop = 30 + (two ? 68 : 44) + (rows > 1 ? 10 + (two ? 48 : 32) * (rows - 1) : 0) + (this.panels ? 18 : 0);
     return Math.ceil((32 + 40 + stops * stop) / 50);
   }
@@ -1737,7 +1739,7 @@ var DeparturesCard = class extends i4 {
     const header = !stop && (title || this.config.icon) ? title ?? "" : void 0;
     const classes = [
       heightStyle(this.config, this.layout) ? "held" : "follows",
-      this.config.layout === "two_lines" && "two-lines",
+      this.config.destination === "own_line" && "two-lines",
       this.narrow && "narrow",
       this.panels && "panels",
       (header !== void 0 || stop) && "titled",
@@ -1931,7 +1933,7 @@ var DeparturesCard = class extends i4 {
   next(departure, key, mixed) {
     const minutes = minutesUntil(departure.estimated, Date.now());
     const countdown = minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
-    const beside = this.config?.layout === "two_lines";
+    const beside = this.config?.destination === "own_line";
     return b2`
             <button class="next" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                 <span class="countdown">${countdown}</span>
@@ -1954,7 +1956,7 @@ var DeparturesCard = class extends i4 {
   row(departure, key, mixed) {
     const cancelled = !!departure.cancelled;
     const arrived = !cancelled && !!departure.arrived;
-    const beside = this.config?.layout === "two_lines";
+    const beside = this.config?.destination === "own_line";
     return b2`
             <button
                 class="row ${cancelled ? "cancelled" : ""} ${arrived ? "came-in" : ""}"

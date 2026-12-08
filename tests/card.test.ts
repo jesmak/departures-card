@@ -556,25 +556,27 @@ describe("departures-card", () => {
         expect(text(root.querySelector(".look-title"))).toBe("Kauppatori");
     });
 
-    it("lays a departure out on two lines only when the layout says so", async () => {
+    it("lays a departure out on two lines only when the destination is on a line of its own", async () => {
         const state = hass({ "sensor.kauppatori": [departure("a", 5)] });
         const layout = async (config: Partial<DeparturesCardConfig>) =>
             (await card(state, config)).shadowRoot!.querySelector("ha-card")!.classList.contains("two-lines");
         expect(await layout({})).toBe(false);
-        expect(await layout({ layout: "one_line" })).toBe(false);
-        expect(await layout({ layout: "two_lines" })).toBe(true);
+        expect(await layout({ destination: "same_line" })).toBe(false);
+        expect(await layout({ destination: "own_line" })).toBe(true);
     });
 
-    it("refuses an unknown layout or way of showing notices, or a title that isn't text, each with its own error", () => {
+    it("refuses an unknown place for the destination or way of showing notices, or a title that isn't text, each with its own error", () => {
         const element = document.createElement("departures-card");
         const config = (extra: Record<string, unknown>) =>
             ({ type: "custom:departures-card", entities: ["sensor.kauppatori"], ...extra }) as never;
-        expect(() => element.setConfig(config({ layout: "full" }))).toThrow(translate(browserLanguage(), "common.invalid_layout"));
+        expect(() => element.setConfig(config({ destination: "full" }))).toThrow(
+            translate(browserLanguage(), "common.invalid_destination"),
+        );
         expect(() => element.setConfig(config({ notices: true }))).toThrow(translate(browserLanguage(), "common.invalid_notices"));
         expect(() => element.setConfig(config({ title: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_title"));
         expect(() => element.setConfig(config({ icon: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_icon"));
         // Left empty in YAML, each is its default.
-        expect(() => element.setConfig(config({ layout: null, notices: null }))).not.toThrow();
+        expect(() => element.setConfig(config({ destination: null, notices: null }))).not.toThrow();
     });
 
     it("names every option 3.0.0 took away that a configuration still has, the card's own after the shared ones", () => {
@@ -628,7 +630,7 @@ describe("departures-card", () => {
             "Kauppatori",
             "keskustaan",
         ],
-        ["on two lines", { entities: [kauppatori], layout: "two_lines" }, undefined, undefined, false, "Kauppatori", "keskustaan"],
+        ["on two lines", { entities: [kauppatori], destination: "own_line" }, undefined, undefined, false, "Kauppatori", "keskustaan"],
         [
             "held, with no subtitle",
             { entities: [{ entity: "sensor.kauppatori", name: "Kauppatori" }], height: 312 },
@@ -773,7 +775,7 @@ describe("the card's height", () => {
         ["held to rows", { rows: 5 }, 7],
         ["by its content with the layout tab's rows, which a masonry view doesn't use", { grid_options: { rows: 8 } }, 6],
         ["one stop", {}, 6],
-        ["one stop on two lines", { layout: "two_lines" }, 7],
+        ["one stop on two lines", { destination: "own_line" }, 7],
         ["one stop, only its next departure", { departures: 1 }, 3],
         ["two stops in panels", { entities: ["sensor.kauppatori", "sensor.works"] }, 10],
         ["two stops in one list", { entities: ["sensor.kauppatori", "sensor.works"], combine: true }, 6],
@@ -863,11 +865,11 @@ describe("the editor", () => {
     });
 
     it("shows an option left empty in YAML as its default, and a set one as it is", () => {
-        const empty = { departures: null, layout: null, show_cancelled: null, notices: null, combine: null };
+        const empty = { departures: null, destination: null, show_cancelled: null, notices: null, combine: null };
         const data = formData({ type: "custom:departures-card", entities: ["sensor.a"], ...empty } as never);
-        expect([data.departures, data.layout, data.show_cancelled, data.notices, data.combine]).toEqual([
+        expect([data.departures, data.destination, data.show_cancelled, data.notices, data.combine]).toEqual([
             4,
-            "one_line",
+            "same_line",
             true,
             "shown",
             false,
@@ -876,11 +878,11 @@ describe("the editor", () => {
             type: "custom:departures-card",
             entities: ["sensor.a"],
             departures: 7,
-            layout: "two_lines",
+            destination: "own_line",
             notices: "button",
             show_cancelled: false,
         });
-        expect([set.departures, set.layout, set.notices, set.show_cancelled]).toEqual([7, "two_lines", "button", false]);
+        expect([set.departures, set.destination, set.notices, set.show_cancelled]).toEqual([7, "own_line", "button", false]);
     });
 
     it("takes one sensor written without a list, as the card does", () => {
@@ -899,7 +901,7 @@ describe("the editor", () => {
                 title: "Bussit",
                 departures: 6,
                 combine: true,
-                layout: "one_line",
+                destination: "same_line",
                 notices: "button",
                 show_cancelled: null,
                 rows: 6,
@@ -1064,14 +1066,14 @@ describe("a departure's popup", () => {
 
     it("puts the icon beside the badge on two lines, and in front of the destination on one", async () => {
         const buses = () => hass({ "sensor.kauppatori": [departure("a", 4), departure("b", 9, { notice: "Kiertotie" })] });
-        const where = async (state: HomeAssistant, line: string, layout: "one_line" | "two_lines") => {
-            const icon = (await card(state, { layout })).shadowRoot!.querySelector(`${line} .direction`)!;
+        const where = async (state: HomeAssistant, line: string, destination: "same_line" | "own_line") => {
+            const icon = (await card(state, { destination })).shadowRoot!.querySelector(`${line} .direction`)!;
             return `${icon.getAttribute("icon")} in ${icon.closest(".headsign") ? "headsign" : icon.parentElement!.classList[0]}`;
         };
-        expect(await where(flights(), ".next", "one_line")).toBe("mdi:airplane-takeoff in headsign");
-        expect(await where(flights(), ".next", "two_lines")).toBe("mdi:airplane-takeoff in meta");
-        expect(await where(buses(), ".row", "one_line")).toBe("mdi:information-outline in headsign");
-        expect(await where(buses(), ".row", "two_lines")).toBe("mdi:information-outline in row");
+        expect(await where(flights(), ".next", "same_line")).toBe("mdi:airplane-takeoff in headsign");
+        expect(await where(flights(), ".next", "own_line")).toBe("mdi:airplane-takeoff in meta");
+        expect(await where(buses(), ".row", "same_line")).toBe("mdi:information-outline in headsign");
+        expect(await where(buses(), ".row", "own_line")).toBe("mdi:information-outline in row");
     });
 
     it("gives a departure with a notice and no direction icon an info sign", async () => {

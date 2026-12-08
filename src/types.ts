@@ -24,15 +24,15 @@ export interface DeparturesCardConfig extends LovelaceCardConfig, SizeConfig {
     /** The stop's notices, such as track works: in full under its name, behind a button at its end, or not at all. */
     notices?: NoticeMode;
     /** A departure on one line, its destination cut short when it doesn't fit, or on two with its destination under the rest. */
-    layout?: Layout;
+    destination?: Destination;
     /** All the sensors as one list by time instead of a section each, such as an airport's departures and arrivals. */
     combine?: boolean;
     /** Hides the stops' scrollbar in a card held to a height. They still fade at the edge where they run on. */
     hide_scrollbar?: boolean;
 }
 
-export const LAYOUTS = ["one_line", "two_lines"] as const;
-type Layout = (typeof LAYOUTS)[number];
+export const DESTINATIONS = ["same_line", "own_line"] as const;
+type Destination = (typeof DESTINATIONS)[number];
 
 export const NOTICE_MODES = ["shown", "button", "hidden"] as const;
 export type NoticeMode = (typeof NOTICE_MODES)[number];
