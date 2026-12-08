@@ -59,6 +59,7 @@ Every option can be set in the card's visual editor, except the three [set in YA
 | ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
 | `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required    |
 | `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required    |
+| `layout`         | string  | `full`, `compact` or `line` ([Layouts](#layouts))                                                                                                                                                                                                                              | `full`      |
 | `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |             |
 | `icon`           | string  | An icon before the title, such as `mdi:bus`. On a card without a title it stands alone in the header                                                                                                                                                                           |             |
 | `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`         |
@@ -135,9 +136,39 @@ A stop's name, as the card's title or in its heading, only names it and opens no
 every stop the list shows, once each, with their direction when they all have the same one. Two stops or more
 are each in a panel of their own. A stop that can't be shown has a line of its own saying why.
 
+## Layouts
+
+`layout` chooses how much the card shows. `full`, the default, is everything above. The others show only each stop's
+next departure, for a dashboard with little room or one looked at from a distance. They follow `show_cancelled` and
+`combine` as `full` does, and leave `departures`, `destination` and `notices` out of the editor. Those left in the YAML
+are not read. Each has a fixed height that comes from its stops, never from what they show, so the cards under it stay
+where they are.
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-light.png#gh-light-mode-only" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-dark.png#gh-dark-mode-only" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
+</p>
+
+**`compact`** has the title row, then a row for each stop with its next departure's line, destination and countdown.
+Under the destination is the stop's name and subtitle, where the title row doesn't already name the stop, and under the
+countdown the time of the departure after it. With `combine` it is one row with the next departure of them all. A stop
+that can't be shown keeps its row, which says why. It needs nine columns of a sections view at least.
+
+<p>
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-light.png#gh-light-mode-only" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
+<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-dark.png#gh-dark-mode-only" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
+</p>
+
+**`line`** is always one row, with no title. It shows the departure that leaves first of all the stops, its destination
+and its countdown, which is never cut. The other stops' next departures are at its end while they fit, or for one stop
+the time of the departure after it. Where the words don't fit, the other stops become their mode's icon and countdown,
+and on the narrowest card they are left out. It needs six columns at least.
+
+In both, a tap on a departure opens its popup, as in `full`.
+
 ## Sizes
 
-In a sections view the card takes a whole section and can't be made narrower, 320 px at its least. Below 400 px its
+In a sections view the card takes a whole section with `layout: full` and can't be made narrower, 320 px at its least. Below 400 px its
 padding is smaller. Two stops sit side by side once the card is 620 px wide. With `combine` they are one list at any
 width. A line known by a long name rather than a number wraps inside its badge. Times, delays, tracks, platforms and
 gates are never cut.

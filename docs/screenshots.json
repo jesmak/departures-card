@@ -347,6 +347,38 @@
                 "departures": 8,
                 "entities": ["sensor.helsinki", "sensor.helsinki_arrivals"]
             }
+        },
+        {
+            "name": "compact",
+            "width": 400,
+            "card": {
+                "type": "custom:departures-card",
+                "layout": "compact",
+                "title": "Departures",
+                "icon": "mdi:bus-clock",
+                "entities": [
+                    {
+                        "entity": "sensor.keskustori_tke0001",
+                        "subtitle": "towards Hervanta"
+                    },
+                    "sensor.tampere_station"
+                ]
+            }
+        },
+        {
+            "name": "line",
+            "width": 400,
+            "card": {
+                "type": "custom:departures-card",
+                "layout": "line",
+                "entities": [
+                    {
+                        "entity": "sensor.keskustori_tke0001",
+                        "subtitle": "towards Hervanta"
+                    },
+                    "sensor.tampere_station"
+                ]
+            }
         }
     ]
 }

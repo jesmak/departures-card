@@ -30,10 +30,11 @@ import "./editor";
 import { ScrollFade, fadeStyles } from "./fade";
 import type { HassEntity, HomeAssistant } from "./hass";
 import { cardSize, filledHeights, gridRows, heightStyle, removedOptions, rowsHeight, validHeight, validRows } from "./list-size";
+import { MIN_COLUMNS, compactRows, layoutStyles, rowsPx, soonest } from "./layouts";
 import { lookHeader, lookScroll, markBar } from "./look";
 import { browserLanguage, translate } from "./localize/localize";
-import { DESTINATIONS, NOTICE_MODES } from "./types";
-import type { Departure, DeparturesCardConfig, NoticeMode, SectionConfig, ShownDeparture } from "./types";
+import { DESTINATIONS, LAYOUTS, NOTICE_MODES } from "./types";
+import type { Departure, DeparturesCardConfig, Layout, NoticeMode, SectionConfig, ShownDeparture } from "./types";
 
 /**
  * The least rows the card can be held to: its title and the next departure, at the narrowest its columns give, with the
@@ -72,14 +73,30 @@ const DIRECTION_ICONS: Record<string, { departing: string; arriving: string }> =
 /** The card's own options that 3.0.0 took away: full_texts for `destination`, show_notices for `notices`. */
 const OWN_REMOVED_OPTIONS = ["full_texts", "show_notices"];
 
-/** A stop as the card draws it: what heads it, the sensor its heading opens, its notices, and the rest. */
+/**
+ * A stop as the card draws it: what heads it, the sensor its heading opens, its notices, its departures with the sensor
+ * that keys them and where each came from, what keeps a sensor from being shown, and its whole body for `full`, drawn
+ * only when asked, as a drawn departure is kept for its popup.
+ */
 interface Stop {
     name: string;
     subtitle: string;
     entity: string;
     notices: string[];
     attribution?: string;
-    body: TemplateResult | TemplateResult[];
+    departures: ShownDeparture[];
+    keyEntity: string;
+    attributionFor: (departure: ShownDeparture) => string | undefined;
+    problems: string[];
+    arrivals: boolean;
+    body: () => TemplateResult | TemplateResult[];
+}
+
+/** What `line` says at its end, in words and, for another stop, as its mode's icon and countdown. */
+interface LinePart {
+    long: string;
+    short?: string;
+    icon?: string;
 }
 
 /** A stop's notices behind its button, for their popup. */
@@ -127,6 +144,8 @@ export class DeparturesCard extends LitElement {
     @state() private config?: DeparturesCardConfig;
     /** Under 400 px of card, which gives it the look's narrower padding. */
     @state() private narrow = false;
+    /** How `line` says the rest: in words while they fit, as icons with their countdowns, or not at all. */
+    @state() private lineFit: "words" | "icons" | "none" = "words";
 
     /** The departure whose details are open in the popup, by its key. */
     @state() private open?: string;
@@ -183,6 +202,9 @@ export class DeparturesCard extends LitElement {
         if (removed.length > 0) {
             throw new Error(translate(browserLanguage(), "common.removed_options").replace("{options}", removed.join(", ")));
         }
+        if (config.layout != null && !LAYOUTS.includes(config.layout)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_layout"));
+        }
         if (config.destination != null && !DESTINATIONS.includes(config.destination)) {
             throw new Error(translate(browserLanguage(), "common.invalid_destination"));
         }
@@ -222,6 +244,10 @@ export class DeparturesCard extends LitElement {
         if (!this.config) {
             return 1;
         }
+        const layout = this.layoutOf();
+        if (layout !== "full") {
+            return Math.ceil((layout === "line" ? 56 : rowsPx(this.compactRowsOf())) / 50);
+        }
         if (heightStyle(this.config, this.layout) !== "") {
             return cardSize(this.config);
         }
@@ -238,6 +264,11 @@ export class DeparturesCard extends LitElement {
      * its own it follows its content, which the layout tab calls automatic.
      */
     public getGridOptions(): Record<string, unknown> {
+        const layout = this.layoutOf();
+        if (layout !== "full") {
+            const fixed = layout === "line" ? 1 : this.compactRowsOf();
+            return { columns: 12, min_columns: MIN_COLUMNS[layout], rows: fixed, min_rows: fixed, max_rows: fixed };
+        }
         const rows = gridRows(this.config ?? {});
         return { columns: 12, min_columns: 12, min_rows: MIN_ROWS, ...(rows === undefined ? {} : { rows }) };
     }
@@ -292,6 +323,9 @@ export class DeparturesCard extends LitElement {
                 this.narrow = !this.narrow;
                 return;
             }
+            if (this.fitLine()) {
+                return;
+            }
             this.alignBadges();
             this.alignEnds();
             this.fillRows();
@@ -308,7 +342,7 @@ export class DeparturesCard extends LitElement {
         if (!card) {
             return;
         }
-        if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "") {
+        if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "" || this.layoutOf() !== "full") {
             card.style.minHeight = "";
             return;
         }
@@ -332,7 +366,8 @@ export class DeparturesCard extends LitElement {
      * Measured afresh each time, so the columns can also get narrower.
      */
     private alignBadges(): void {
-        for (const rows of this.renderRoot.querySelectorAll<HTMLElement>(".rows")) {
+        // Compact's rows are one column too, so their destinations start together.
+        for (const rows of this.renderRoot.querySelectorAll<HTMLElement>(".rows, .c-stops")) {
             for (const [part, property] of [
                 [".time", "--time-width"],
                 [".badge", "--badge-width"],
@@ -356,7 +391,7 @@ export class DeparturesCard extends LitElement {
      */
     private alignEnds(): void {
         const context = document.createElement("canvas").getContext("2d");
-        for (const end of this.renderRoot.querySelectorAll<HTMLElement>(".next .countdown, .row .end")) {
+        for (const end of this.renderRoot.querySelectorAll<HTMLElement>(".next .countdown, .row .end, .c-count")) {
             end.style.removeProperty("margin-inline-end");
             const walker = document.createTreeWalker(end, NodeFilter.SHOW_TEXT);
             let last: Text | undefined;
@@ -423,6 +458,41 @@ export class DeparturesCard extends LitElement {
         const { title, stop } = this.titleOf(stops);
         // An icon of the card's own keeps its header without a title.
         const header = !stop && (title || this.config.icon) ? (title ?? "") : undefined;
+        const layout = this.layoutOf();
+        if (layout === "line") {
+            return html`${this.renderLine(stops)}${this.details()}`;
+        }
+        const headerRow = stop
+            ? html`<div class="look-header">
+                  ${this.headerIcon()}
+                  <div class="head-text">
+                      <span class="look-title" title=${stop.name}>${stop.name}</span>
+                      ${stop.subtitle ? html`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
+                  </div>
+                  ${layout === "full" ? this.noticeButton(stop) : nothing}
+              </div>`
+            : header !== undefined
+              ? html`<div class="look-header">${this.headerIcon()}<span class="look-title" title=${header}>${header}</span></div>`
+              : nothing;
+        if (layout === "compact") {
+            const titled = headerRow !== nothing;
+            return html`
+                <ha-card
+                    class="compact ${this.narrow ? "narrow" : ""} ${titled ? "titled" : ""}"
+                    style="height:${rowsPx(this.compactRowsOf())}px"
+                >
+                    ${headerRow}
+                    <div class="c-stops">
+                        ${
+                            stops.length
+                                ? stops.map((each) => this.compactRow(each, each === stop))
+                                : html`<div class="c-row c-msg">${this.text("common.no_entities")}</div>`
+                        }
+                    </div>
+                </ha-card>
+                ${this.details()}
+            `;
+        }
         const classes = [
             heightStyle(this.config, this.layout) ? "held" : "follows",
             this.config.destination === "own_line" && "two-lines",
@@ -435,22 +505,7 @@ export class DeparturesCard extends LitElement {
             .join(" ");
         return html`
             <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
-                ${
-                    stop
-                        ? html`<div class="look-header">
-                              ${this.headerIcon()}
-                              <div class="head-text">
-                                  <span class="look-title" title=${stop.name}>${stop.name}</span>
-                                  ${stop.subtitle ? html`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
-                              </div>
-                              ${this.noticeButton(stop)}
-                          </div>`
-                        : header !== undefined
-                          ? html`<div class="look-header">
-                                ${this.headerIcon()}<span class="look-title" title=${header}>${header}</span>
-                            </div>`
-                          : nothing
-                }
+                ${headerRow}
                 ${
                     sections.length === 0
                         ? html`<div class="message">${this.text("common.no_entities")}</div>`
@@ -458,7 +513,7 @@ export class DeparturesCard extends LitElement {
                               ${stops.map(
                                   (each) =>
                                       html`<section class=${this.panels ? "panel" : ""}>
-                                          ${each === stop ? nothing : this.heading(each)} ${each.body}
+                                          ${each === stop ? nothing : this.heading(each)} ${each.body()}
                                       </section>`,
                               )}
                           </div>`
@@ -473,10 +528,20 @@ export class DeparturesCard extends LitElement {
         const direction = statedDirection(entity);
         // A sensor that says its direction gets it as its subtitle, as an airport's two boards would otherwise read alike.
         const subtitle = section.subtitle || (direction ? this.text(`common.${direction}`) : "");
-        const stop = { name: this.stopName(section), subtitle, entity: section.entity, notices: [] };
-        const problem = this.problem(section.entity, false);
+        const arrivals = direction === "arrivals";
+        const stop = {
+            name: this.stopName(section),
+            subtitle,
+            entity: section.entity,
+            notices: [],
+            keyEntity: section.entity,
+            arrivals,
+            departures: [],
+            attributionFor: () => undefined,
+        };
+        const problem = this.problemText(section.entity, false);
         if (problem || !entity) {
-            return { ...stop, body: problem ?? html`` };
+            return { ...stop, problems: problem ? [problem] : [], body: () => (problem ? this.message(problem) : html``) };
         }
         const attribution = this.attributionOf(entity);
         const notices = this.noticesOf([entity]);
@@ -485,7 +550,10 @@ export class DeparturesCard extends LitElement {
             ...stop,
             notices,
             attribution,
-            body: this.list([entity], notices, departures, () => attribution, direction === "arrivals"),
+            departures,
+            attributionFor: () => attribution,
+            problems: [],
+            body: () => this.list([entity], notices, departures, () => attribution, arrivals),
         };
     }
 
@@ -502,19 +570,22 @@ export class DeparturesCard extends LitElement {
      */
     private combined(sections: SectionConfig[]): Stop {
         const unique = sections.filter((section, index) => sections.findIndex((other) => other.entity === section.entity) === index);
-        const problems = unique.map((section) => this.problem(section.entity, true)).filter((problem) => problem !== undefined);
+        const problems = unique.map((section) => this.problemText(section.entity, true)).filter((problem) => problem !== undefined);
         const shown = unique.flatMap((section) => {
             const entity = this.hass?.states[section.entity];
-            return entity && !this.problem(section.entity, true) ? [{ section, entity }] : [];
+            return entity && !this.problemText(section.entity, true) ? [{ section, entity }] : [];
         });
         const entities = shown.map(({ entity }) => entity);
         const directions = new Set(entities.map((entity) => statedDirection(entity)));
         const [direction] = directions;
         const subtitle = directions.size === 1 && direction ? this.text(`common.${direction}`) : "";
         const names = [...new Set((shown.length ? shown.map(({ section }) => section) : unique).map((section) => this.stopName(section)))];
-        const stop = { name: names.join(", "), subtitle, entity: (shown[0]?.section ?? unique[0]).entity, notices: [] };
+        const first = (shown[0]?.section ?? unique[0]).entity;
+        const arrivals = directions.size === 1 && direction === "arrivals";
+        const stop = { name: names.join(", "), subtitle, entity: first, notices: [], keyEntity: first, arrivals, problems };
+        const messages = () => problems.map((problem) => this.message(problem));
         if (!shown.length) {
-            return { ...stop, body: problems };
+            return { ...stop, departures: [], attributionFor: () => undefined, body: messages };
         }
         const attributions = new Map<string, string | undefined>();
         const departures = shown.flatMap(({ section, entity }) => {
@@ -523,14 +594,18 @@ export class DeparturesCard extends LitElement {
             return list;
         });
         const both = new Set(departures.map((departure) => departure.direction)).size > 1;
-        const arrivals = directions.size === 1 && direction === "arrivals";
         const notices = this.noticesOf(entities);
         const attribution = [...new Set(entities.map((entity) => this.attributionOf(entity)).filter(Boolean))].join(" · ") || undefined;
         return {
             ...stop,
             notices,
             attribution,
-            body: [...problems, this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both)],
+            departures,
+            attributionFor: (departure) => attributions.get(departure.key),
+            body: () => [
+                ...messages(),
+                this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both),
+            ],
         };
     }
 
@@ -588,19 +663,22 @@ export class DeparturesCard extends LitElement {
      * What is wrong with a sensor the card can't show, or nothing when it can. In one list the title doesn't name every
      * sensor, so an unavailable one is named in its message, as a missing one always is.
      */
-    private problem(entityId: string, named: boolean): TemplateResult | undefined {
+    private problemText(entityId: string, named: boolean): string | undefined {
         const entity = this.hass?.states[entityId];
         if (!entity) {
-            return html`<div class="message">${this.text("common.no_entity", { entity: entityId })}</div>`;
+            return this.text("common.no_entity", { entity: entityId });
         }
         if (entity.state === "unavailable") {
-            const message = named ? this.text("common.entity_unavailable", { entity: entityId }) : this.text("common.unavailable");
-            return html`<div class="message">${message}</div>`;
+            return named ? this.text("common.entity_unavailable", { entity: entityId }) : this.text("common.unavailable");
         }
         if (!isDeparturesSensor(entity)) {
-            return html`<div class="message">${this.text("common.not_departures", { entity: entityId })}</div>`;
+            return this.text("common.not_departures", { entity: entityId });
         }
         return undefined;
+    }
+
+    private message(text: string): TemplateResult {
+        return html`<div class="message">${text}</div>`;
     }
 
     /**
@@ -661,13 +739,7 @@ export class DeparturesCard extends LitElement {
      * its popup, as a later departure's is.
      */
     private next(departure: ShownDeparture, key: string, mixed: boolean): TemplateResult {
-        const minutes = minutesUntil(departure.estimated, Date.now());
-        const countdown =
-            minutes === null
-                ? this.when(departure.estimated)
-                : minutes < 1
-                  ? this.text("common.now")
-                  : html`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+        const countdown = this.countdown(departure);
         const beside = this.config?.destination === "own_line";
         return html`
             <button class="next" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
@@ -892,6 +964,161 @@ export class DeparturesCard extends LitElement {
         setTimeout(() => (this.dismissed = undefined));
     };
 
+    private layoutOf(): Layout {
+        return this.config?.layout ?? "full";
+    }
+
+    /** The rows compact is fixed to: a row a stop, one for a list of them all, under the header row when there is one. */
+    private compactRowsOf(): number {
+        const config = this.config;
+        if (!config) {
+            return compactRows(1, true);
+        }
+        const title = config.title;
+        const titled = !(typeof title === "string" && !title.trim()) || !!config.icon;
+        return compactRows(this.combines ? 1 : sectionsOf(config.entities).length, titled);
+    }
+
+    /** A stop's next departure and the one after it, the next kept for its popup. */
+    private picked(stop: Stop): { next?: ShownDeparture; then?: ShownDeparture; key?: string } {
+        const { next, rest } = visibleDepartures(stop.departures, Date.now(), 4, this.config?.show_cancelled !== false);
+        if (!next) {
+            return {};
+        }
+        const key = `${stop.keyEntity}#${next.key}`;
+        this.shown.set(key, { departure: next, attribution: stop.attributionFor(next) });
+        const then = rest.find(
+            (departure) => !departure.cancelled && !departure.arrived && Date.parse(departure.estimated) >= Date.parse(next.estimated),
+        );
+        return { next, then, key };
+    }
+
+    /** What a stop says without a departure to show: why the sensor can't be shown, or that nothing is coming. */
+    private emptyText(stop: Stop): string {
+        return stop.problems[0] ?? this.text(stop.arrivals ? "common.no_arrivals" : "common.no_departures");
+    }
+
+    /**
+     * A compact row: the next departure's badge, its destination with the stop's name and subtitle under it, and its
+     * countdown with the next time under it. The stop and its subtitle are named only where the header doesn't already.
+     */
+    private compactRow(stop: Stop, named: boolean): TemplateResult {
+        const { next, then, key } = this.picked(stop);
+        if (!next || !key) {
+            return html`<div class="c-row c-msg">${this.emptyText(stop)}</div>`;
+        }
+        const sub = named ? "" : [stop.name, stop.subtitle].filter(Boolean).join(" · ");
+        return html`<button class="c-row" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
+            ${this.badge(next, "large")}
+            <span class="c-what">
+                <span class="c-dest" title=${next.headsign ?? nothing}>${next.headsign ?? ""}</span>
+                ${sub ? html`<span class="c-sub" title=${sub}>${sub}</span>` : nothing}
+            </span>
+            <span class="c-when">
+                <span class="c-count">${this.countdown(next)}</span>
+                <span class="c-then">${then ? html`${this.text("common.then")} ${this.when(then.estimated)}` : nothing}</span>
+            </span>
+        </button>`;
+    }
+
+    /**
+     * `line`: one row, the soonest departure's destination and its countdown, with the other stops' countdowns at its
+     * end while they fit, or for one stop the time after it. A tap opens the soonest departure's popup.
+     */
+    private renderLine(stops: Stop[]): TemplateResult {
+        const picks = stops.map((stop) => this.picked(stop));
+        const first = soonest(picks.map((pick) => pick.next));
+        const fit = `fit-${this.lineFit}`;
+        if (first < 0) {
+            const text = stops.length
+                ? this.emptyText(stops.find((stop) => stop.problems.length) ?? stops[0])
+                : this.text("common.no_entities");
+            const icon = this.config?.icon || MODE_ICONS.other;
+            return html`<ha-card class="line ${fit}">
+                <div class="l-row">
+                    <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span><span class="l-main l-msg" title=${text}>${text}</span>
+                </div>
+            </ha-card>`;
+        }
+        const { next, then, key } = picks[first] as Required<ReturnType<typeof this.picked>>;
+        const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next!);
+        const parts: LinePart[] = others.length
+            ? others.map((other) => ({
+                  long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
+                  short: this.countdownText(other),
+                  icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other,
+              }))
+            : then
+              ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }]
+              : [];
+        const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
+        return html`<ha-card class="line ${fit}">
+            <button class="l-row" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
+                <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
+                <span class="l-main" title=${next.headsign ?? nothing}>${next.headsign ?? ""}</span>
+                <span class="l-count">${this.countdownText(next)}</span>
+                <span class="l-rest">
+                    <span class="rest-long" aria-hidden=${this.lineFit === "words" ? "false" : "true"}
+                        >${parts.map((part) => part.long).join(" · ")}</span
+                    >
+                    <span class="rest-short" aria-hidden=${this.lineFit === "icons" ? "false" : "true"}>
+                        ${parts.map((part) =>
+                            part.short && part.icon
+                                ? html`<span class="rest-item" title=${part.long}><ha-icon icon=${part.icon}></ha-icon>${part.short}</span>`
+                                : nothing,
+                        )}
+                    </span>
+                </span>
+            </button>
+        </ha-card>`;
+    }
+
+    /**
+     * `line` says the rest in words while they fit beside the destination and countdown, then as icons with their
+     * countdowns, and then not at all. Both are always laid out, so each can be measured whichever is shown. True when the
+     * fit changed, as the next render measures again.
+     */
+    private fitLine(): boolean {
+        if (this.layoutOf() !== "line") {
+            return false;
+        }
+        const fits = (selector: string) => {
+            const part = this.renderRoot.querySelector<HTMLElement>(selector);
+            return !part || !part.textContent?.trim() || part.scrollWidth <= part.clientWidth + SLACK_PX;
+        };
+        const short = this.renderRoot.querySelector<HTMLElement>(".rest-short");
+        const fit = fits(".rest-long") ? "words" : short?.childElementCount && fits(".rest-short") ? "icons" : "none";
+        if (fit !== this.lineFit) {
+            this.lineFit = fit;
+            return true;
+        }
+        return false;
+    }
+
+    /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
+    private countdown(departure: ShownDeparture): TemplateResult | string {
+        const minutes = minutesUntil(departure.estimated, Date.now());
+        return minutes === null
+            ? this.when(departure.estimated)
+            : minutes < 1
+              ? this.text("common.now")
+              : html`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+    }
+
+    private countdownText(departure: ShownDeparture): string {
+        const minutes = minutesUntil(departure.estimated, Date.now());
+        return minutes === null
+            ? this.whenText(departure.estimated)
+            : minutes < 1
+              ? this.text("common.now")
+              : `${minutes} ${this.text("common.min")}`;
+    }
+
+    private whenText(time: string): string {
+        const day = dayLabel(time, Date.now(), this.language(), this.timeZone());
+        return `${day ? `${day} ` : ""}${this.clock(time)}`;
+    }
+
     /** A cancelled departure's badge is an outline in the theme's own text colour, which every theme makes readable. */
     private badge(departure: Departure, size: "large" | "small"): TemplateResult {
         if (departure.cancelled) {
@@ -969,6 +1196,7 @@ export class DeparturesCard extends LitElement {
         return [
             lookHeader,
             lookScroll,
+            layoutStyles,
             css`
                 /* The card is the container its stops measure, so two sit side by side by the card's own width. */
                 ha-card {
@@ -1478,7 +1706,8 @@ export class DeparturesCard extends LitElement {
                     line-height: 18px;
                 }
 
-                .rows .badge.small {
+                .rows .badge.small,
+                .c-stops .badge {
                     min-width: var(--badge-width, min-content);
                 }
 

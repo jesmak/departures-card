@@ -833,6 +833,7 @@ var en_default = {
     invalid_icon: "Invalid icon. It must be text, such as mdi:bus.",
     invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
+    invalid_layout: "Invalid layout. It must be full, compact or line.",
     invalid_destination: "Invalid destination. It must be same_line or own_line.",
     invalid_notices: "Invalid notices. It must be shown, button or hidden.",
     invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
@@ -865,9 +866,15 @@ var en_default = {
     on_time: "On time",
     close: "Close",
     notices: "Notices",
+    then: "then",
     entity_unavailable: "{entity} isn't available right now"
   },
   editor: {
+    layout: "Layout",
+    layout_helper: "Full shows each stop's departures. Compact is a row for each stop with its next departure. Line is a single row with the soonest one.",
+    layout_full: "Full",
+    layout_compact: "Compact",
+    layout_line: "Line",
     title: "Title",
     icon: "Icon",
     title_helper: "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",
@@ -905,6 +912,7 @@ var fi_default = {
     invalid_icon: "Virheellinen kuvake (icon). Sen on oltava teksti\xE4, esimerkiksi mdi:bus.",
     invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. README kertoo lis\xE4\xE4 p\xE4ivitt\xE4misest\xE4.",
+    invalid_layout: "Virheellinen asettelu (layout). Sen on oltava full, compact tai line.",
     invalid_destination: "Virheellinen m\xE4\xE4r\xE4np\xE4\xE4n paikka (destination). Sen on oltava same_line tai own_line.",
     invalid_notices: "Virheellinen tiedotteiden n\xE4ytt\xF6tapa (notices). Sen on oltava shown, button tai hidden.",
     invalid_rows: "Virheellinen rivim\xE4\xE4r\xE4 (rows). Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
@@ -937,9 +945,15 @@ var fi_default = {
     on_time: "Aikataulussa",
     close: "Sulje",
     notices: "Tiedotteet",
+    then: "sitten",
     entity_unavailable: "{entity} ei ole juuri nyt saatavilla"
   },
   editor: {
+    layout: "Asettelu",
+    layout_helper: "T\xE4ysi n\xE4ytt\xE4\xE4 kunkin pys\xE4kin l\xE4hd\xF6t. Tiivis on rivi pys\xE4kki\xE4 kohden seuraavine l\xE4ht\xF6ineen. Rivi on yksi ainoa rivi, jossa on l\xE4hin l\xE4ht\xF6.",
+    layout_full: "T\xE4ysi",
+    layout_compact: "Tiivis",
+    layout_line: "Rivi",
     title: "Otsikko",
     icon: "Kuvake",
     title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 k\xE4ytet\xE4\xE4n pys\xE4kin nime\xE4, kun vain yksi anturi on lis\xE4tty kortille. Otsikko on Pys\xE4kit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sis\xE4ll\xF6ksi v\xE4lily\xF6nti.",
@@ -1002,20 +1016,28 @@ function browserLanguage() {
 }
 
 // src/types.ts
+var LAYOUTS = ["full", "compact", "line"];
 var DESTINATIONS = ["same_line", "own_line"];
 var NOTICE_MODES = ["shown", "button", "hidden"];
 
 // src/editor.ts
 var DEFAULTS = {
+  layout: "full",
   departures: DEFAULT_DEPARTURES,
   show_cancelled: true,
   notices: "shown",
   destination: "same_line",
   combine: false
 };
-function stopsSchema(hass, text) {
+var FULL_ONLY = ["departures", "destination", "notices"];
+function stopsSchema(hass, text, layout) {
   return [
-    { name: "title", selector: { text: {} } },
+    {
+      name: "layout",
+      required: true,
+      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
+    },
+    ...layout === "line" ? [] : [{ name: "title", selector: { text: {} } }],
     { name: "icon", selector: { icon: {} } },
     {
       name: "entities",
@@ -1039,8 +1061,8 @@ function stopsSchema(hass, text) {
     }
   ];
 }
-function optionsSchema(text) {
-  return [
+function optionsSchema(text, layout) {
+  const schema = [
     { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
     {
       name: "destination",
@@ -1057,6 +1079,7 @@ function optionsSchema(text) {
     },
     { name: "combine", selector: { boolean: {} } }
   ];
+  return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name));
 }
 function formData(config) {
   const set = Object.fromEntries(Object.entries(config).filter(([, value]) => value != null));
@@ -1107,16 +1130,16 @@ var DeparturesCardEditor = class extends i4 {
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${stopsSchema(this.hass, (key) => this.text(key))}
+                .schema=${stopsSchema(this.hass, (key) => this.text(key), data.layout)}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => entry.name === "title" ? this.helper("title") : void 0}
+                .computeHelper=${(entry) => ["title", "layout"].includes(entry.name) ? this.helper(entry.name) : void 0}
                 @value-changed=${this.valueChanged}
             ></ha-form>
             <p class="helper">${this.text("editor.entities_helper")}</p>
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${optionsSchema((key) => this.text(key))}
+                .schema=${optionsSchema((key) => this.text(key), data.layout)}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry) => this.helper(entry.name)}
                 @value-changed=${this.valueChanged}
@@ -1348,6 +1371,255 @@ function filledHeights(rest, list, most) {
   return list > most ? { card, list: most + card - content } : { card };
 }
 
+// src/layouts.ts
+var MIN_COLUMNS = { full: 12, compact: 9, line: 6 };
+var ROW_PX2 = 48;
+var HEADER_PX = 32;
+var HEADER_GAP_PX = 4;
+var PADDING_PX = 16;
+var BORDER_PX = 1;
+var DIVIDER_PX = 1;
+function compactRows(stops, titled) {
+  const count = Math.max(1, stops);
+  const need = 2 * BORDER_PX + 2 * PADDING_PX + (titled ? HEADER_PX + HEADER_GAP_PX : 0) + count * ROW_PX2 + (count - 1) * DIVIDER_PX;
+  return Math.ceil((need + 8) / 64);
+}
+function rowsPx(rows) {
+  return rows * 64 - 8;
+}
+function soonest(nexts) {
+  let best = -1;
+  nexts.forEach((next, index) => {
+    if (next && (best < 0 || Date.parse(next.estimated) < Date.parse(nexts[best].estimated))) {
+      best = index;
+    }
+  });
+  return best;
+}
+var layoutStyles = /* @__PURE__ */ (() => i`
+    /* compact: the header row, then a row a stop that fills its share of the card. */
+    ha-card.compact {
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .compact .c-stops {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .compact.titled .c-stops {
+        margin-top: ${HEADER_GAP_PX}px;
+    }
+
+    .c-row {
+        flex: 1 1 0;
+        min-height: ${ROW_PX2}px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        position: relative;
+        isolation: isolate;
+        width: 100%;
+        padding: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .c-row + .c-row {
+        border-top: ${DIVIDER_PX}px solid var(--divider-color);
+    }
+
+    .c-row::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 2px -4px;
+        border-radius: 8px;
+    }
+
+    @media (hover: hover) {
+        button.c-row:hover::before {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+    }
+
+    .c-row:focus-visible {
+        outline: none;
+    }
+
+    .c-row:focus-visible::before {
+        outline: 2px solid var(--primary-color);
+    }
+
+    .c-what {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .c-dest,
+    .c-sub,
+    .c-then {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .c-dest {
+        font-size: 16px;
+        line-height: 20px;
+        font-weight: 600;
+    }
+
+    .c-sub,
+    .c-then {
+        font-size: 12px;
+        line-height: 16px;
+        min-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    .c-when {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .c-count {
+        font-size: 24px;
+        line-height: 28px;
+        font-weight: var(--ha-font-weight-bold, 700);
+        white-space: nowrap;
+        font-variant-numeric: proportional-nums;
+    }
+
+    .c-msg {
+        cursor: default;
+        font-size: 13px;
+        color: var(--secondary-text-color);
+    }
+
+    /* line: one row of a sections view, as package-tracker-card's. */
+    ha-card.line {
+        box-sizing: border-box;
+        height: 56px;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .l-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+        border-radius: inherit;
+    }
+
+    @media (hover: hover) {
+        button.l-row:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+    }
+
+    .l-row:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: -2px;
+    }
+
+    .l-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .l-main.l-msg {
+        color: var(--secondary-text-color);
+    }
+
+    /* The countdown is what the line is for, so it is never cut. */
+    .l-count {
+        flex: none;
+        margin-inline-start: -4px;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: var(--ha-font-weight-bold, 700);
+        white-space: nowrap;
+    }
+
+    /* The rest in words and as icons lie in one cell, the hidden one keeping its width, so the words can be measured
+       for whether they fit whichever is shown. Its basis is 0, so the destination has the first claim on the room. */
+    .l-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .rest-long,
+    .rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rest-short {
+        display: flex;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .fit-icons .rest-long,
+    .fit-none .rest-long {
+        visibility: hidden;
+    }
+
+    .fit-icons .rest-short {
+        visibility: visible;
+    }
+
+    .rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .rest-item ha-icon {
+        display: flex;
+    }
+`)();
+
 // src/look.ts
 var lookHeader = /* @__PURE__ */ (() => i`
     .look-header {
@@ -1479,6 +1751,7 @@ var DeparturesCard = class extends i4 {
   constructor() {
     super();
     this.narrow = false;
+    this.lineFit = "words";
     /** The departures drawn, by their keys, for the popup. */
     this.shown = /* @__PURE__ */ new Map();
     /** The stops' notices behind their buttons, by their popups' keys. */
@@ -1529,6 +1802,9 @@ var DeparturesCard = class extends i4 {
     if (removed.length > 0) {
       throw new Error(translate(browserLanguage(), "common.removed_options").replace("{options}", removed.join(", ")));
     }
+    if (config.layout != null && !LAYOUTS.includes(config.layout)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_layout"));
+    }
     if (config.destination != null && !DESTINATIONS.includes(config.destination)) {
       throw new Error(translate(browserLanguage(), "common.invalid_destination"));
     }
@@ -1564,6 +1840,10 @@ var DeparturesCard = class extends i4 {
     if (!this.config) {
       return 1;
     }
+    const layout = this.layoutOf();
+    if (layout !== "full") {
+      return Math.ceil((layout === "line" ? 56 : rowsPx(this.compactRowsOf())) / 50);
+    }
     if (heightStyle(this.config, this.layout) !== "") {
       return cardSize(this.config);
     }
@@ -1579,6 +1859,11 @@ var DeparturesCard = class extends i4 {
    * its own it follows its content, which the layout tab calls automatic.
    */
   getGridOptions() {
+    const layout = this.layoutOf();
+    if (layout !== "full") {
+      const fixed = layout === "line" ? 1 : this.compactRowsOf();
+      return { columns: 12, min_columns: MIN_COLUMNS[layout], rows: fixed, min_rows: fixed, max_rows: fixed };
+    }
     const rows = gridRows(this.config ?? {});
     return { columns: 12, min_columns: 12, min_rows: MIN_ROWS, ...rows === void 0 ? {} : { rows } };
   }
@@ -1624,6 +1909,9 @@ var DeparturesCard = class extends i4 {
         this.narrow = !this.narrow;
         return;
       }
+      if (this.fitLine()) {
+        return;
+      }
       this.alignBadges();
       this.alignEnds();
       this.fillRows();
@@ -1639,7 +1927,7 @@ var DeparturesCard = class extends i4 {
     if (!card) {
       return;
     }
-    if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "") {
+    if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "" || this.layoutOf() !== "full") {
       card.style.minHeight = "";
       return;
     }
@@ -1661,7 +1949,7 @@ var DeparturesCard = class extends i4 {
    * Measured afresh each time, so the columns can also get narrower.
    */
   alignBadges() {
-    for (const rows of this.renderRoot.querySelectorAll(".rows")) {
+    for (const rows of this.renderRoot.querySelectorAll(".rows, .c-stops")) {
       for (const [part, property] of [
         [".time", "--time-width"],
         [".badge", "--badge-width"]
@@ -1682,7 +1970,7 @@ var DeparturesCard = class extends i4 {
    */
   alignEnds() {
     const context = document.createElement("canvas").getContext("2d");
-    for (const end of this.renderRoot.querySelectorAll(".next .countdown, .row .end")) {
+    for (const end of this.renderRoot.querySelectorAll(".next .countdown, .row .end, .c-count")) {
       end.style.removeProperty("margin-inline-end");
       const walker = document.createTreeWalker(end, NodeFilter.SHOW_TEXT);
       let last;
@@ -1737,6 +2025,33 @@ var DeparturesCard = class extends i4 {
     const stops = sections.length === 0 ? [] : this.combines ? [this.combined(sections)] : sections.map((section) => this.section(section));
     const { title, stop } = this.titleOf(stops);
     const header = !stop && (title || this.config.icon) ? title ?? "" : void 0;
+    const layout = this.layoutOf();
+    if (layout === "line") {
+      return b2`${this.renderLine(stops)}${this.details()}`;
+    }
+    const headerRow = stop ? b2`<div class="look-header">
+                  ${this.headerIcon()}
+                  <div class="head-text">
+                      <span class="look-title" title=${stop.name}>${stop.name}</span>
+                      ${stop.subtitle ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
+                  </div>
+                  ${layout === "full" ? this.noticeButton(stop) : A}
+              </div>` : header !== void 0 ? b2`<div class="look-header">${this.headerIcon()}<span class="look-title" title=${header}>${header}</span></div>` : A;
+    if (layout === "compact") {
+      const titled = headerRow !== A;
+      return b2`
+                <ha-card
+                    class="compact ${this.narrow ? "narrow" : ""} ${titled ? "titled" : ""}"
+                    style="height:${rowsPx(this.compactRowsOf())}px"
+                >
+                    ${headerRow}
+                    <div class="c-stops">
+                        ${stops.length ? stops.map((each) => this.compactRow(each, each === stop)) : b2`<div class="c-row c-msg">${this.text("common.no_entities")}</div>`}
+                    </div>
+                </ha-card>
+                ${this.details()}
+            `;
+    }
     const classes = [
       heightStyle(this.config, this.layout) ? "held" : "follows",
       this.config.destination === "own_line" && "two-lines",
@@ -1747,20 +2062,11 @@ var DeparturesCard = class extends i4 {
     ].filter(Boolean).join(" ");
     return b2`
             <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
-                ${stop ? b2`<div class="look-header">
-                              ${this.headerIcon()}
-                              <div class="head-text">
-                                  <span class="look-title" title=${stop.name}>${stop.name}</span>
-                                  ${stop.subtitle ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
-                              </div>
-                              ${this.noticeButton(stop)}
-                          </div>` : header !== void 0 ? b2`<div class="look-header">
-                                ${this.headerIcon()}<span class="look-title" title=${header}>${header}</span>
-                            </div>` : A}
+                ${headerRow}
                 ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : b2`<div class="stops look-scroll">
                               ${stops.map(
       (each) => b2`<section class=${this.panels ? "panel" : ""}>
-                                          ${each === stop ? A : this.heading(each)} ${each.body}
+                                          ${each === stop ? A : this.heading(each)} ${each.body()}
                                       </section>`
     )}
                           </div>`}
@@ -1772,10 +2078,20 @@ var DeparturesCard = class extends i4 {
     const entity = this.hass?.states[section.entity];
     const direction = statedDirection(entity);
     const subtitle = section.subtitle || (direction ? this.text(`common.${direction}`) : "");
-    const stop = { name: this.stopName(section), subtitle, entity: section.entity, notices: [] };
-    const problem = this.problem(section.entity, false);
+    const arrivals = direction === "arrivals";
+    const stop = {
+      name: this.stopName(section),
+      subtitle,
+      entity: section.entity,
+      notices: [],
+      keyEntity: section.entity,
+      arrivals,
+      departures: [],
+      attributionFor: () => void 0
+    };
+    const problem = this.problemText(section.entity, false);
     if (problem || !entity) {
-      return { ...stop, body: problem ?? b2`` };
+      return { ...stop, problems: problem ? [problem] : [], body: () => problem ? this.message(problem) : b2`` };
     }
     const attribution = this.attributionOf(entity);
     const notices = this.noticesOf([entity]);
@@ -1784,7 +2100,10 @@ var DeparturesCard = class extends i4 {
       ...stop,
       notices,
       attribution,
-      body: this.list([entity], notices, departures, () => attribution, direction === "arrivals")
+      departures,
+      attributionFor: () => attribution,
+      problems: [],
+      body: () => this.list([entity], notices, departures, () => attribution, arrivals)
     };
   }
   /** A stop's notices, each once, unless they are hidden. */
@@ -1799,19 +2118,22 @@ var DeparturesCard = class extends i4 {
    */
   combined(sections) {
     const unique = sections.filter((section, index) => sections.findIndex((other) => other.entity === section.entity) === index);
-    const problems = unique.map((section) => this.problem(section.entity, true)).filter((problem) => problem !== void 0);
+    const problems = unique.map((section) => this.problemText(section.entity, true)).filter((problem) => problem !== void 0);
     const shown = unique.flatMap((section) => {
       const entity = this.hass?.states[section.entity];
-      return entity && !this.problem(section.entity, true) ? [{ section, entity }] : [];
+      return entity && !this.problemText(section.entity, true) ? [{ section, entity }] : [];
     });
     const entities = shown.map(({ entity }) => entity);
     const directions = new Set(entities.map((entity) => statedDirection(entity)));
     const [direction] = directions;
     const subtitle = directions.size === 1 && direction ? this.text(`common.${direction}`) : "";
     const names = [...new Set((shown.length ? shown.map(({ section }) => section) : unique).map((section) => this.stopName(section)))];
-    const stop = { name: names.join(", "), subtitle, entity: (shown[0]?.section ?? unique[0]).entity, notices: [] };
+    const first = (shown[0]?.section ?? unique[0]).entity;
+    const arrivals = directions.size === 1 && direction === "arrivals";
+    const stop = { name: names.join(", "), subtitle, entity: first, notices: [], keyEntity: first, arrivals, problems };
+    const messages = () => problems.map((problem) => this.message(problem));
     if (!shown.length) {
-      return { ...stop, body: problems };
+      return { ...stop, departures: [], attributionFor: () => void 0, body: messages };
     }
     const attributions = /* @__PURE__ */ new Map();
     const departures = shown.flatMap(({ section, entity }) => {
@@ -1820,14 +2142,18 @@ var DeparturesCard = class extends i4 {
       return list;
     });
     const both = new Set(departures.map((departure) => departure.direction)).size > 1;
-    const arrivals = directions.size === 1 && direction === "arrivals";
     const notices = this.noticesOf(entities);
     const attribution = [...new Set(entities.map((entity) => this.attributionOf(entity)).filter(Boolean))].join(" \xB7 ") || void 0;
     return {
       ...stop,
       notices,
       attribution,
-      body: [...problems, this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both)]
+      departures,
+      attributionFor: (departure) => attributions.get(departure.key),
+      body: () => [
+        ...messages(),
+        this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both)
+      ]
     };
   }
   attributionOf(entity) {
@@ -1879,19 +2205,21 @@ var DeparturesCard = class extends i4 {
    * What is wrong with a sensor the card can't show, or nothing when it can. In one list the title doesn't name every
    * sensor, so an unavailable one is named in its message, as a missing one always is.
    */
-  problem(entityId, named) {
+  problemText(entityId, named) {
     const entity = this.hass?.states[entityId];
     if (!entity) {
-      return b2`<div class="message">${this.text("common.no_entity", { entity: entityId })}</div>`;
+      return this.text("common.no_entity", { entity: entityId });
     }
     if (entity.state === "unavailable") {
-      const message = named ? this.text("common.entity_unavailable", { entity: entityId }) : this.text("common.unavailable");
-      return b2`<div class="message">${message}</div>`;
+      return named ? this.text("common.entity_unavailable", { entity: entityId }) : this.text("common.unavailable");
     }
     if (!isDeparturesSensor(entity)) {
-      return b2`<div class="message">${this.text("common.not_departures", { entity: entityId })}</div>`;
+      return this.text("common.not_departures", { entity: entityId });
     }
     return void 0;
+  }
+  message(text) {
+    return b2`<div class="message">${text}</div>`;
   }
   /**
    * A stop's notices, its next departure large and the rest as rows. `mixed` is a list of both directions, where every
@@ -1931,8 +2259,7 @@ var DeparturesCard = class extends i4 {
    * its popup, as a later departure's is.
    */
   next(departure, key, mixed) {
-    const minutes = minutesUntil(departure.estimated, Date.now());
-    const countdown = minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+    const countdown = this.countdown(departure);
     const beside = this.config?.destination === "own_line";
     return b2`
             <button class="next" @click=${(event) => this.showDetails(key, event.currentTarget)}>
@@ -2112,6 +2439,135 @@ var DeparturesCard = class extends i4 {
     popup.style.top = `${under + height > window.innerHeight - margin ? Math.max(margin, at.top - height - 4) : under}px`;
     window.addEventListener("scroll", this.hideDetails, { capture: true, passive: true });
   }
+  layoutOf() {
+    return this.config?.layout ?? "full";
+  }
+  /** The rows compact is fixed to: a row a stop, one for a list of them all, under the header row when there is one. */
+  compactRowsOf() {
+    const config = this.config;
+    if (!config) {
+      return compactRows(1, true);
+    }
+    const title = config.title;
+    const titled = !(typeof title === "string" && !title.trim()) || !!config.icon;
+    return compactRows(this.combines ? 1 : sectionsOf(config.entities).length, titled);
+  }
+  /** A stop's next departure and the one after it, the next kept for its popup. */
+  picked(stop) {
+    const { next, rest } = visibleDepartures(stop.departures, Date.now(), 4, this.config?.show_cancelled !== false);
+    if (!next) {
+      return {};
+    }
+    const key = `${stop.keyEntity}#${next.key}`;
+    this.shown.set(key, { departure: next, attribution: stop.attributionFor(next) });
+    const then = rest.find(
+      (departure) => !departure.cancelled && !departure.arrived && Date.parse(departure.estimated) >= Date.parse(next.estimated)
+    );
+    return { next, then, key };
+  }
+  /** What a stop says without a departure to show: why the sensor can't be shown, or that nothing is coming. */
+  emptyText(stop) {
+    return stop.problems[0] ?? this.text(stop.arrivals ? "common.no_arrivals" : "common.no_departures");
+  }
+  /**
+   * A compact row: the next departure's badge, its destination with the stop's name and subtitle under it, and its
+   * countdown with the next time under it. The stop and its subtitle are named only where the header doesn't already.
+   */
+  compactRow(stop, named) {
+    const { next, then, key } = this.picked(stop);
+    if (!next || !key) {
+      return b2`<div class="c-row c-msg">${this.emptyText(stop)}</div>`;
+    }
+    const sub = named ? "" : [stop.name, stop.subtitle].filter(Boolean).join(" \xB7 ");
+    return b2`<button class="c-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+            ${this.badge(next, "large")}
+            <span class="c-what">
+                <span class="c-dest" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
+                ${sub ? b2`<span class="c-sub" title=${sub}>${sub}</span>` : A}
+            </span>
+            <span class="c-when">
+                <span class="c-count">${this.countdown(next)}</span>
+                <span class="c-then">${then ? b2`${this.text("common.then")} ${this.when(then.estimated)}` : A}</span>
+            </span>
+        </button>`;
+  }
+  /**
+   * `line`: one row, the soonest departure's destination and its countdown, with the other stops' countdowns at its
+   * end while they fit, or for one stop the time after it. A tap opens the soonest departure's popup.
+   */
+  renderLine(stops) {
+    const picks = stops.map((stop) => this.picked(stop));
+    const first = soonest(picks.map((pick) => pick.next));
+    const fit = `fit-${this.lineFit}`;
+    if (first < 0) {
+      const text = stops.length ? this.emptyText(stops.find((stop) => stop.problems.length) ?? stops[0]) : this.text("common.no_entities");
+      const icon2 = this.config?.icon || MODE_ICONS.other;
+      return b2`<ha-card class="line ${fit}">
+                <div class="l-row">
+                    <span class="look-disc"><ha-icon icon=${icon2}></ha-icon></span><span class="l-main l-msg" title=${text}>${text}</span>
+                </div>
+            </ha-card>`;
+    }
+    const { next, then, key } = picks[first];
+    const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next);
+    const parts = others.length ? others.map((other) => ({
+      long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
+      short: this.countdownText(other),
+      icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other
+    })) : then ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }] : [];
+    const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
+    return b2`<ha-card class="line ${fit}">
+            <button class="l-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+                <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
+                <span class="l-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
+                <span class="l-count">${this.countdownText(next)}</span>
+                <span class="l-rest">
+                    <span class="rest-long" aria-hidden=${this.lineFit === "words" ? "false" : "true"}
+                        >${parts.map((part) => part.long).join(" \xB7 ")}</span
+                    >
+                    <span class="rest-short" aria-hidden=${this.lineFit === "icons" ? "false" : "true"}>
+                        ${parts.map(
+      (part) => part.short && part.icon ? b2`<span class="rest-item" title=${part.long}><ha-icon icon=${part.icon}></ha-icon>${part.short}</span>` : A
+    )}
+                    </span>
+                </span>
+            </button>
+        </ha-card>`;
+  }
+  /**
+   * `line` says the rest in words while they fit beside the destination and countdown, then as icons with their
+   * countdowns, and then not at all. Both are always laid out, so each can be measured whichever is shown. True when the
+   * fit changed, as the next render measures again.
+   */
+  fitLine() {
+    if (this.layoutOf() !== "line") {
+      return false;
+    }
+    const fits = (selector) => {
+      const part = this.renderRoot.querySelector(selector);
+      return !part || !part.textContent?.trim() || part.scrollWidth <= part.clientWidth + SLACK_PX;
+    };
+    const short = this.renderRoot.querySelector(".rest-short");
+    const fit = fits(".rest-long") ? "words" : short?.childElementCount && fits(".rest-short") ? "icons" : "none";
+    if (fit !== this.lineFit) {
+      this.lineFit = fit;
+      return true;
+    }
+    return false;
+  }
+  /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
+  countdown(departure) {
+    const minutes = minutesUntil(departure.estimated, Date.now());
+    return minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+  }
+  countdownText(departure) {
+    const minutes = minutesUntil(departure.estimated, Date.now());
+    return minutes === null ? this.whenText(departure.estimated) : minutes < 1 ? this.text("common.now") : `${minutes} ${this.text("common.min")}`;
+  }
+  whenText(time) {
+    const day = dayLabel(time, Date.now(), this.language(), this.timeZone());
+    return `${day ? `${day} ` : ""}${this.clock(time)}`;
+  }
   /** A cancelled departure's badge is an outline in the theme's own text colour, which every theme makes readable. */
   badge(departure, size) {
     if (departure.cancelled) {
@@ -2177,6 +2633,7 @@ var DeparturesCard = class extends i4 {
     return [
       lookHeader,
       lookScroll,
+      layoutStyles,
       i`
                 /* The card is the container its stops measure, so two sit side by side by the card's own width. */
                 ha-card {
@@ -2686,7 +3143,8 @@ var DeparturesCard = class extends i4 {
                     line-height: 18px;
                 }
 
-                .rows .badge.small {
+                .rows .badge.small,
+                .c-stops .badge {
                     min-width: var(--badge-width, min-content);
                 }
 
@@ -3030,6 +3488,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "narrow", 2);
+__decorateClass([
+  r5()
+], DeparturesCard.prototype, "lineFit", 2);
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "open", 2);

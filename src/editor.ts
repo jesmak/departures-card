@@ -11,14 +11,15 @@ import { DEFAULT_DEPARTURES } from "./const";
 import { departuresSensors, sectionsOf } from "./departures";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
-import { DESTINATIONS, NOTICE_MODES } from "./types";
-import type { DeparturesCardConfig, SectionConfig } from "./types";
+import { DESTINATIONS, LAYOUTS, NOTICE_MODES } from "./types";
+import type { DeparturesCardConfig, Layout, SectionConfig } from "./types";
 
 interface SchemaEntry {
     name: string;
 }
 
 const DEFAULTS: Record<string, unknown> = {
+    layout: "full",
     departures: DEFAULT_DEPARTURES,
     show_cancelled: true,
     notices: "shown",
@@ -26,10 +27,21 @@ const DEFAULTS: Record<string, unknown> = {
     combine: false,
 };
 
-/** The title and the stops. A field inside the object selector takes its helper from `description`, as ha-form's computeHelper doesn't reach it. */
-function stopsSchema(hass: HomeAssistant, text: (key: string) => string) {
+/** Full's own options. Compact and line show only each stop's next departure, so these stay in the configuration, unread. */
+const FULL_ONLY = ["departures", "destination", "notices"];
+
+/**
+ * The layout, the title and the stops. A field inside the object selector takes its helper from `description`, as
+ * ha-form's computeHelper doesn't reach it. `line` has no header, so no title.
+ */
+function stopsSchema(hass: HomeAssistant, text: (key: string) => string, layout: Layout) {
     return [
-        { name: "title", selector: { text: {} } },
+        {
+            name: "layout",
+            required: true,
+            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
+        },
+        ...(layout === "line" ? [] : [{ name: "title", selector: { text: {} } }]),
         { name: "icon", selector: { icon: {} } },
         {
             name: "entities",
@@ -54,8 +66,9 @@ function stopsSchema(hass: HomeAssistant, text: (key: string) => string) {
     ];
 }
 
-function optionsSchema(text: (key: string) => string) {
-    return [
+/** The options the layout reads. */
+function optionsSchema(text: (key: string) => string, layout: Layout) {
+    const schema = [
         { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
         {
             name: "destination",
@@ -72,6 +85,7 @@ function optionsSchema(text: (key: string) => string) {
         },
         { name: "combine", selector: { boolean: {} } },
     ];
+    return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name));
 }
 
 /**
@@ -136,16 +150,16 @@ class DeparturesCardEditor extends LitElement {
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${stopsSchema(this.hass, (key) => this.text(key))}
+                .schema=${stopsSchema(this.hass, (key) => this.text(key), data.layout as Layout)}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry: SchemaEntry) => (entry.name === "title" ? this.helper("title") : undefined)}
+                .computeHelper=${(entry: SchemaEntry) => (["title", "layout"].includes(entry.name) ? this.helper(entry.name) : undefined)}
                 @value-changed=${this.valueChanged}
             ></ha-form>
             <p class="helper">${this.text("editor.entities_helper")}</p>
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${optionsSchema((key) => this.text(key))}
+                .schema=${optionsSchema((key) => this.text(key), data.layout as Layout)}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry: SchemaEntry) => this.helper(entry.name)}
                 @value-changed=${this.valueChanged}
