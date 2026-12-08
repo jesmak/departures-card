@@ -211,10 +211,12 @@ export class DeparturesCard extends LitElement {
         if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
             throw new Error(translate(browserLanguage(), "common.invalid_notices"));
         }
-        if (!validRows(config, MIN_ROWS)) {
+        // Compact and line have heights of their own and don't read these, so a value left for going back isn't refused.
+        const full = (config.layout ?? "full") === "full";
+        if (full && !validRows(config, MIN_ROWS)) {
             throw new Error(translate(browserLanguage(), "common.invalid_rows").replace("{min}", String(MIN_ROWS)));
         }
-        if (!validHeight(config, MIN_ROWS)) {
+        if (full && !validHeight(config, MIN_ROWS)) {
             throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
         }
         this.config = { ...config, entities };
@@ -259,9 +261,9 @@ export class DeparturesCard extends LitElement {
     }
 
     /**
-     * In a sections view the card takes a whole section and is never narrower: a departure keeps to one line, and
-     * narrower than a section a flight's number, delay and gate leave its destination no room. With no rows or height of
-     * its own it follows its content, which the layout tab calls automatic.
+     * In a sections view `full` takes a whole section and is never narrower: a departure keeps to one line, and narrower
+     * than a section a flight's number, delay and gate leave its destination no room. With no rows or height of its own
+     * it follows its content, which the layout tab calls automatic. Compact and line have fixed rows and narrower minimums.
      */
     public getGridOptions(): Record<string, unknown> {
         const layout = this.layoutOf();
@@ -270,7 +272,7 @@ export class DeparturesCard extends LitElement {
             return { columns: 12, min_columns: MIN_COLUMNS[layout], rows: fixed, min_rows: fixed, max_rows: fixed };
         }
         const rows = gridRows(this.config ?? {});
-        return { columns: 12, min_columns: 12, min_rows: MIN_ROWS, ...(rows === undefined ? {} : { rows }) };
+        return { columns: 12, min_columns: MIN_COLUMNS.full, min_rows: MIN_ROWS, ...(rows === undefined ? {} : { rows }) };
     }
 
     /** The countdowns run on between the sensor's updates, so the card redraws itself while it is on the page. */
@@ -1014,6 +1016,7 @@ export class DeparturesCard extends LitElement {
                 <span class="c-dest" title=${next.headsign ?? nothing}>${next.headsign ?? ""}</span>
                 ${sub ? html`<span class="c-sub" title=${sub}>${sub}</span>` : nothing}
             </span>
+            ${this.alert(stop.problems, "c-alert")}
             <span class="c-when">
                 <span class="c-count">${this.countdown(next)}</span>
                 <span class="c-then">${then ? html`${this.text("common.then")} ${this.when(then.estimated)}` : nothing}</span>
@@ -1040,7 +1043,10 @@ export class DeparturesCard extends LitElement {
                 </div>
             </ha-card>`;
         }
-        const { next, then, key } = picks[first] as Required<ReturnType<typeof this.picked>>;
+        const { next, then, key } = picks[first];
+        if (!next || !key) {
+            return html``;
+        }
         const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next!);
         const parts: LinePart[] = others.length
             ? others.map((other) => ({
@@ -1052,6 +1058,11 @@ export class DeparturesCard extends LitElement {
               ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }]
               : [];
         const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
+        // Every sensor that can't be shown, whether its stop has nothing else or it is one of a combined list.
+        const alert = this.alert(
+            stops.flatMap((stop) => stop.problems),
+            "l-alert",
+        );
         return html`<ha-card class="line ${fit}">
             <button class="l-row" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
                 <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
@@ -1059,9 +1070,10 @@ export class DeparturesCard extends LitElement {
                 <span class="l-count">${this.countdownText(next)}</span>
                 <span class="l-rest">
                     <span class="rest-long" aria-hidden=${this.lineFit === "words" ? "false" : "true"}
-                        >${parts.map((part) => part.long).join(" · ")}</span
+                        >${alert}${parts.map((part) => part.long).join(" · ")}</span
                     >
                     <span class="rest-short" aria-hidden=${this.lineFit === "icons" ? "false" : "true"}>
+                        ${alert}
                         ${parts.map((part) =>
                             part.short && part.icon
                                 ? html`<span class="rest-item" title=${part.long}><ha-icon icon=${part.icon}></ha-icon>${part.short}</span>`
@@ -1093,6 +1105,15 @@ export class DeparturesCard extends LitElement {
             return true;
         }
         return false;
+    }
+
+    /** A warning that a sensor can't be shown, with why as its tooltip. */
+    private alert(problems: string[], part: string): TemplateResult | typeof nothing {
+        if (!problems.length) {
+            return nothing;
+        }
+        const why = problems.join("\n");
+        return html`<ha-icon class="alert ${part}" icon="mdi:alert-outline" title=${why} aria-label=${why}></ha-icon>`;
     }
 
     /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */

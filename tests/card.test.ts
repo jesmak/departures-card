@@ -1297,9 +1297,87 @@ describe("the compact and line layouts", () => {
             const button = element.shadowRoot!.querySelector<HTMLElement>(layout === "line" ? ".l-row" : ".c-row")!;
             button.click();
             await element.updateComplete;
-            expect(text(element.shadowRoot!.querySelector(".details"))).toContain(layout === "line" ? "Lappeenranta" : "Skinnarila");
+            expect(text(element.shadowRoot!.querySelector(".details .details-title .headsign"))).toBe(
+                layout === "line" ? "Lappeenranta" : "Skinnarila",
+            );
             document.body.innerHTML = "";
         }
+    });
+
+    it("says the line's rest in words while they fit, then as icons, then not at all", async () => {
+        const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        let overflowing: string[] = [];
+        const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+        Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+            configurable: true,
+            get(this: HTMLElement) {
+                return overflowing.some((name) => this.classList.contains(name)) ? 500 : 0;
+            },
+        });
+        try {
+            const fit = async (config: Partial<DeparturesCardConfig>, overflow: string[]) => {
+                overflowing = overflow;
+                const element = await card(state(), { layout: "line", ...config });
+                for (let frame = 0; frame < 3; frame++) {
+                    await nextFrame();
+                    await element.updateComplete;
+                }
+                const className = element.shadowRoot!.querySelector("ha-card")!.className;
+                document.body.innerHTML = "";
+                return className.match(/fit-\w+/)![0];
+            };
+            expect(await fit(twoStops, [])).toBe("fit-words");
+            expect(await fit(twoStops, ["rest-long"])).toBe("fit-icons");
+            expect(await fit(twoStops, ["rest-long", "rest-short"])).toBe("fit-none");
+            // One stop's "then" has no icons to fall back on.
+            expect(await fit({}, ["rest-long"])).toBe("fit-none");
+        } finally {
+            if (scrollWidth) {
+                Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
+            }
+        }
+    });
+
+    it("gives the time after the next departure from one that will leave, not a cancelled one", async () => {
+        const element = await card(
+            hass({ "sensor.kauppatori": [departure("a", 5), departure("b", 10, { cancelled: true }), departure("c", 20)] }),
+            { layout: "compact" },
+        );
+        const clock = new Date(NOW + 20 * 60_000).toLocaleTimeString("fi", {
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "Europe/Helsinki",
+        });
+        expect(text(element.shadowRoot!.querySelector(".c-then"))).toBe(`sitten ${clock}`);
+    });
+
+    it("gives its fixed height as the card size, and doesn't refuse a rows value it doesn't read", async () => {
+        expect((await card(state(), { layout: "line" })).getCardSize()).toBe(2);
+        expect((await card(state(), { layout: "compact", ...twoStops })).getCardSize()).toBe(4);
+        expect(() =>
+            document
+                .createElement("departures-card")
+                .setConfig({ type: "custom:departures-card", entities: ["sensor.a"], layout: "line", rows: 1 } as never),
+        ).not.toThrow();
+        expect(() =>
+            document
+                .createElement("departures-card")
+                .setConfig({ type: "custom:departures-card", entities: ["sensor.a"], rows: 1 } as never),
+        ).toThrow();
+    });
+
+    it("warns of a sensor that can't be shown while the others can, with why as its tooltip", async () => {
+        const down = () => hass({ "sensor.kauppatori": [departure("a", 5), departure("b", 15)], "sensor.rautatieasema": "unavailable" });
+        const named = translate("fi", "common.entity_unavailable").replace("{entity}", "sensor.rautatieasema");
+        const combined = (await card(down(), { layout: "compact", combine: true, ...twoStops })).shadowRoot!;
+        expect(combined.querySelector(".c-row .c-alert")!.getAttribute("title")).toBe(named);
+        document.body.innerHTML = "";
+        const line = (await card(down(), { layout: "line", ...twoStops })).shadowRoot!;
+        expect(line.querySelector(".rest-long .l-alert")!.getAttribute("title")).toBe(translate("fi", "common.unavailable"));
+        expect(line.querySelector(".rest-short .l-alert")).not.toBeNull();
+        document.body.innerHTML = "";
+        const fine = (await card(state(), { layout: "line", ...twoStops })).shadowRoot!;
+        expect(fine.querySelector(".alert")).toBeNull();
     });
 
     it("refuses an unknown layout", () => {

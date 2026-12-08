@@ -1029,7 +1029,7 @@ var DEFAULTS = {
   destination: "same_line",
   combine: false
 };
-var FULL_ONLY = ["departures", "destination", "notices"];
+var FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
 function stopsSchema(hass, text, layout) {
   return [
     {
@@ -1511,6 +1511,28 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         color: var(--secondary-text-color);
     }
 
+    /* A sensor that can't be shown while others can, in the warning colour. */
+    .alert {
+        flex: none;
+        color: var(--warning-color, #ffa600);
+    }
+
+    .c-alert {
+        --mdc-icon-size: 20px;
+        align-self: center;
+    }
+
+    .l-alert {
+        --mdc-icon-size: 16px;
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+    }
+
+    .rest-short .l-alert {
+        margin-inline-end: 0;
+    }
+
     /* line: one row of a sections view, as package-tracker-card's. */
     ha-card.line {
         box-sizing: border-box;
@@ -1811,10 +1833,11 @@ var DeparturesCard = class extends i4 {
     if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
       throw new Error(translate(browserLanguage(), "common.invalid_notices"));
     }
-    if (!validRows(config, MIN_ROWS)) {
+    const full = (config.layout ?? "full") === "full";
+    if (full && !validRows(config, MIN_ROWS)) {
       throw new Error(translate(browserLanguage(), "common.invalid_rows").replace("{min}", String(MIN_ROWS)));
     }
-    if (!validHeight(config, MIN_ROWS)) {
+    if (full && !validHeight(config, MIN_ROWS)) {
       throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
     }
     this.config = { ...config, entities };
@@ -1854,9 +1877,9 @@ var DeparturesCard = class extends i4 {
     return Math.ceil((32 + 40 + stops * stop) / 50);
   }
   /**
-   * In a sections view the card takes a whole section and is never narrower: a departure keeps to one line, and
-   * narrower than a section a flight's number, delay and gate leave its destination no room. With no rows or height of
-   * its own it follows its content, which the layout tab calls automatic.
+   * In a sections view `full` takes a whole section and is never narrower: a departure keeps to one line, and narrower
+   * than a section a flight's number, delay and gate leave its destination no room. With no rows or height of its own
+   * it follows its content, which the layout tab calls automatic. Compact and line have fixed rows and narrower minimums.
    */
   getGridOptions() {
     const layout = this.layoutOf();
@@ -1865,7 +1888,7 @@ var DeparturesCard = class extends i4 {
       return { columns: 12, min_columns: MIN_COLUMNS[layout], rows: fixed, min_rows: fixed, max_rows: fixed };
     }
     const rows = gridRows(this.config ?? {});
-    return { columns: 12, min_columns: 12, min_rows: MIN_ROWS, ...rows === void 0 ? {} : { rows } };
+    return { columns: 12, min_columns: MIN_COLUMNS.full, min_rows: MIN_ROWS, ...rows === void 0 ? {} : { rows } };
   }
   /** The countdowns run on between the sensor's updates, so the card redraws itself while it is on the page. */
   connectedCallback() {
@@ -2485,6 +2508,7 @@ var DeparturesCard = class extends i4 {
                 <span class="c-dest" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
                 ${sub ? b2`<span class="c-sub" title=${sub}>${sub}</span>` : A}
             </span>
+            ${this.alert(stop.problems, "c-alert")}
             <span class="c-when">
                 <span class="c-count">${this.countdown(next)}</span>
                 <span class="c-then">${then ? b2`${this.text("common.then")} ${this.when(then.estimated)}` : A}</span>
@@ -2509,6 +2533,9 @@ var DeparturesCard = class extends i4 {
             </ha-card>`;
     }
     const { next, then, key } = picks[first];
+    if (!next || !key) {
+      return b2``;
+    }
     const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next);
     const parts = others.length ? others.map((other) => ({
       long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
@@ -2516,6 +2543,10 @@ var DeparturesCard = class extends i4 {
       icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other
     })) : then ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }] : [];
     const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
+    const alert = this.alert(
+      stops.flatMap((stop) => stop.problems),
+      "l-alert"
+    );
     return b2`<ha-card class="line ${fit}">
             <button class="l-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                 <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
@@ -2523,9 +2554,10 @@ var DeparturesCard = class extends i4 {
                 <span class="l-count">${this.countdownText(next)}</span>
                 <span class="l-rest">
                     <span class="rest-long" aria-hidden=${this.lineFit === "words" ? "false" : "true"}
-                        >${parts.map((part) => part.long).join(" \xB7 ")}</span
+                        >${alert}${parts.map((part) => part.long).join(" \xB7 ")}</span
                     >
                     <span class="rest-short" aria-hidden=${this.lineFit === "icons" ? "false" : "true"}>
+                        ${alert}
                         ${parts.map(
       (part) => part.short && part.icon ? b2`<span class="rest-item" title=${part.long}><ha-icon icon=${part.icon}></ha-icon>${part.short}</span>` : A
     )}
@@ -2554,6 +2586,14 @@ var DeparturesCard = class extends i4 {
       return true;
     }
     return false;
+  }
+  /** A warning that a sensor can't be shown, with why as its tooltip. */
+  alert(problems, part) {
+    if (!problems.length) {
+      return A;
+    }
+    const why = problems.join("\n");
+    return b2`<ha-icon class="alert ${part}" icon="mdi:alert-outline" title=${why} aria-label=${why}></ha-icon>`;
   }
   /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
   countdown(departure) {
