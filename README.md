@@ -139,17 +139,17 @@ are each in a panel of their own. A stop that can't be shown has a line of its o
 ## Layouts
 
 `layout` chooses how much the card shows. `full`, the default, is everything above. The others show only each stop's
-next departure, for a dashboard with little room or one looked at from a distance. They follow `show_cancelled` and
-`combine` as `full` does, and leave `departures`, `destination` and `notices` out of the editor. Those left in the YAML
-are not read. Each has a fixed height that comes from its stops, never from what they show, so the cards under it stay
-where they are.
+next departure, for a dashboard with little room or one looked at from a distance. They follow `combine` as `full`
+does. As they never show a cancelled departure, they leave `departures`, `destination`, `show_cancelled` and `notices`
+out of the editor. Those left in the YAML are not read. Each has a fixed height that comes from its stops, never from
+what they show, so the cards under it stay where they are, and `rows` and `height` are not read either.
 
 <p>
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-light.png#gh-light-mode-only" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-dark.png#gh-dark-mode-only" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
 </p>
 
-**`compact`** has the title row, then a row for each stop with its next departure's line, destination and countdown.
+**`compact`** has the title row, unless the title is a space and there is no icon, then a row for each stop with its next departure's line, destination and countdown.
 Under the destination is the stop's name and subtitle, where the title row doesn't already name the stop, and under the
 countdown the time of the departure after it. With `combine` it is one row with the next departure of them all. A stop
 that can't be shown keeps its row, which says why. It needs nine columns of a sections view at least.
@@ -159,7 +159,7 @@ that can't be shown keeps its row, which says why. It needs nine columns of a se
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-dark.png#gh-dark-mode-only" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
 </p>
 
-**`line`** is always one row, with no title. It shows the departure that leaves first of all the stops, its destination
+**`line`** is always one row, with no title. Its disc has the card's `icon`, or the departure's mode without one. It shows the departure that leaves first of all the stops, its destination
 and its countdown, which is never cut. The other stops' next departures are at its end while they fit, or for one stop
 the time of the departure after it. Where the words don't fit, the other stops become their mode's icon and countdown,
 and on the narrowest card they are left out. It needs six columns at least.

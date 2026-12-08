@@ -156,6 +156,28 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         color: var(--secondary-text-color);
     }
 
+    /* A sensor that can't be shown while others can, in the warning colour. */
+    .alert {
+        flex: none;
+        color: var(--warning-color, #ffa600);
+    }
+
+    .c-alert {
+        --mdc-icon-size: 20px;
+        align-self: center;
+    }
+
+    .l-alert {
+        --mdc-icon-size: 16px;
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+    }
+
+    .rest-short .l-alert {
+        margin-inline-end: 0;
+    }
+
     /* line: one row of a sections view, as package-tracker-card's. */
     ha-card.line {
         box-sizing: border-box;

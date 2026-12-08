@@ -1,6 +1,7 @@
 /**
- * The card's visual editor, one column: the title, the stops with their headings, how many departures each shows,
- * where the destination goes, cancelled ones, notices and whether the stops are one list. Its `rows`, `height` and `hide_scrollbar` are
+ * The card's visual editor, one column: the layout, the title, the stops with their headings, how many departures each
+ * shows, where the destination goes, cancelled ones, notices and whether the stops are one list, each where the layout
+ * reads it. Its `rows`, `height` and `hide_scrollbar` are
  * set in YAML only, as a sections view's layout tab sets the card's height, as on the other list cards.
  */
 import { LitElement, css, html, nothing } from "lit";
@@ -27,8 +28,11 @@ const DEFAULTS: Record<string, unknown> = {
     combine: false,
 };
 
-/** Full's own options. Compact and line show only each stop's next departure, so these stay in the configuration, unread. */
-const FULL_ONLY = ["departures", "destination", "notices"];
+/**
+ * Full's own options. Compact and line show only each stop's next departure, never a cancelled one, so these stay in
+ * the configuration, unread.
+ */
+const FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
 
 /**
  * The layout, the title and the stops. A field inside the object selector takes its helper from `description`, as
