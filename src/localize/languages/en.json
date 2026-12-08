@@ -7,6 +7,7 @@
         "invalid_icon": "Invalid icon. It must be text, such as mdi:bus.",
         "invalid_departures": "Invalid configuration. The number of departures must be a whole number, at least 1.",
         "removed_options": "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
+        "invalid_layout": "Invalid layout. It must be full, compact or line.",
         "invalid_destination": "Invalid destination. It must be same_line or own_line.",
         "invalid_notices": "Invalid notices. It must be shown, button or hidden.",
         "invalid_rows": "Invalid rows. It must be a whole number of at least {min}.",
@@ -39,9 +40,15 @@
         "on_time": "On time",
         "close": "Close",
         "notices": "Notices",
+        "then": "then",
         "entity_unavailable": "{entity} isn't available right now"
     },
     "editor": {
+        "layout": "Layout",
+        "layout_helper": "Full shows each stop's departures. Compact is a row for each stop with its next departure. Line is a single row with the soonest one.",
+        "layout_full": "Full",
+        "layout_compact": "Compact",
+        "layout_line": "Line",
         "title": "Title",
         "icon": "Icon",
         "title_helper": "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",

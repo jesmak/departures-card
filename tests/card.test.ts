@@ -1208,3 +1208,111 @@ describe("a departure's popup", () => {
         expect(element.shadowRoot!.querySelector(".details")).toBeNull();
     });
 });
+
+describe("the compact and line layouts", () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.innerHTML = "";
+    });
+
+    const twoStops = {
+        entities: [
+            { entity: "sensor.kauppatori", name: "Koulukatu", subtitle: "Skinnarilaan" },
+            { entity: "sensor.rautatieasema", name: "Skinnarila", subtitle: "keskustaan" },
+        ],
+    };
+    const state = () =>
+        hass({
+            "sensor.kauppatori": [departure("a", 39, { headsign: "Skinnarila" }), departure("b", 99, { headsign: "Skinnarila" })],
+            "sensor.rautatieasema": [departure("c", 9, { headsign: "Lappeenranta" }), departure("d", 69, { headsign: "Lappeenranta" })],
+        });
+
+    it("fixes its rows and columns by the layout, the config and nothing else", async () => {
+        const grid = async (config: Partial<DeparturesCardConfig>) => (await card(state(), config)).getGridOptions();
+        expect(await grid({ layout: "line" })).toEqual({ columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 });
+        expect(await grid({ layout: "compact" })).toEqual({ columns: 12, min_columns: 9, rows: 2, min_rows: 2, max_rows: 2 });
+        expect(await grid({ layout: "compact", ...twoStops })).toMatchObject({ rows: 3, min_rows: 3, max_rows: 3 });
+        expect(await grid({ layout: "compact", ...twoStops, combine: true })).toMatchObject({ rows: 2 });
+        expect((await grid({})).min_columns).toBe(12);
+    });
+
+    it("shows each stop's next departure in compact, with the stop named under it and the next time under the countdown", async () => {
+        const element = await card(state(), { layout: "compact", title: "Bussit", ...twoStops });
+        const root = element.shadowRoot!;
+        expect(root.querySelector("ha-card")!.getAttribute("style")).toBe("height:184px");
+        const rows = [...root.querySelectorAll(".c-row")].map((row) => [
+            text(row.querySelector(".c-dest")),
+            text(row.querySelector(".c-sub")),
+            text(row.querySelector(".c-count")),
+            text(row.querySelector(".c-then")),
+        ]);
+        expect(rows).toEqual([
+            [
+                "Skinnarila",
+                "Koulukatu · Skinnarilaan",
+                "39 min",
+                `sitten ${new Date(NOW + 99 * 60_000).toLocaleTimeString("fi", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Helsinki" })}`,
+            ],
+            [
+                "Lappeenranta",
+                "Skinnarila · keskustaan",
+                "9 min",
+                `sitten ${new Date(NOW + 69 * 60_000).toLocaleTimeString("fi", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Helsinki" })}`,
+            ],
+        ]);
+    });
+
+    it("doesn't name the stop again under a header that already does, and keeps a row for a stop that can't be shown", async () => {
+        const one = await card(state(), { layout: "compact", entities: [{ entity: "sensor.kauppatori", subtitle: "keskustaan" }] });
+        expect(text(one.shadowRoot!.querySelector(".look-title"))).toBe("Kauppatori");
+        expect(text(one.shadowRoot!.querySelector(".head-sub"))).toBe("keskustaan");
+        expect(one.shadowRoot!.querySelector(".c-sub")).toBeNull();
+        const down = await card(hass({ "sensor.kauppatori": "unavailable" }), { layout: "compact" });
+        expect(text(down.shadowRoot!.querySelector(".c-row.c-msg"))).toBe(translate("fi", "common.unavailable"));
+    });
+
+    it("shows the soonest departure in line, with the other stop's countdown at its end", async () => {
+        const root = (await card(state(), { layout: "line", ...twoStops })).shadowRoot!;
+        expect(text(root.querySelector(".l-main"))).toBe("Lappeenranta");
+        expect(text(root.querySelector(".l-count"))).toBe("9 min");
+        expect(text(root.querySelector(".rest-long"))).toBe("Skinnarila 39 min");
+        expect(root.querySelector(".rest-item ha-icon")!.getAttribute("icon")).toBe("mdi:bus");
+        expect(root.querySelector(".look-title")).toBeNull();
+    });
+
+    it("gives one stop's line the time after its next departure, and says why there is none", async () => {
+        const root = (await card(state(), { layout: "line" })).shadowRoot!;
+        expect(text(root.querySelector(".rest-long"))).toMatch(/^sitten \d\d\.\d\d$/);
+        const empty = (await card(hass({ "sensor.kauppatori": [] }), { layout: "line" })).shadowRoot!;
+        expect(text(empty.querySelector(".l-main"))).toBe(translate("fi", "common.no_departures"));
+    });
+
+    it("opens the departure's popup from a compact row and from the line", async () => {
+        for (const layout of ["compact", "line"] as const) {
+            const element = await card(state(), { layout, ...twoStops });
+            const button = element.shadowRoot!.querySelector<HTMLElement>(layout === "line" ? ".l-row" : ".c-row")!;
+            button.click();
+            await element.updateComplete;
+            expect(text(element.shadowRoot!.querySelector(".details"))).toContain(layout === "line" ? "Lappeenranta" : "Skinnarila");
+            document.body.innerHTML = "";
+        }
+    });
+
+    it("refuses an unknown layout", () => {
+        const element = document.createElement("departures-card");
+        expect(() => element.setConfig({ type: "custom:departures-card", entities: ["sensor.a"], layout: "overview" } as never)).toThrow(
+            translate(browserLanguage(), "common.invalid_layout"),
+        );
+    });
+
+    it("leaves the default layout out of the configuration", () => {
+        const form = formData({ type: "custom:departures-card", entities: ["sensor.a"] });
+        expect(form.layout).toBe("full");
+        expect(configFromForm({ ...form, layout: "full" } as never)).not.toHaveProperty("layout");
+        expect(configFromForm({ ...form, layout: "line" } as never)).toMatchObject({ layout: "line" });
+    });
+});

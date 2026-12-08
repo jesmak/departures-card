@@ -7,6 +7,7 @@
         "invalid_icon": "Virheellinen kuvake (icon). Sen on oltava tekstiä, esimerkiksi mdi:bus.",
         "invalid_departures": "Virheellinen konfiguraatio. Lähtöjen määrän pitää olla kokonaisluku, vähintään 1.",
         "removed_options": "Nämä asetukset eivät ole enää käytössä, {options}. Poista ne. README kertoo lisää päivittämisestä.",
+        "invalid_layout": "Virheellinen asettelu (layout). Sen on oltava full, compact tai line.",
         "invalid_destination": "Virheellinen määränpään paikka (destination). Sen on oltava same_line tai own_line.",
         "invalid_notices": "Virheellinen tiedotteiden näyttötapa (notices). Sen on oltava shown, button tai hidden.",
         "invalid_rows": "Virheellinen rivimäärä (rows). Sen on oltava kokonaisluku, vähintään {min}.",
@@ -39,9 +40,15 @@
         "on_time": "Aikataulussa",
         "close": "Sulje",
         "notices": "Tiedotteet",
+        "then": "sitten",
         "entity_unavailable": "{entity} ei ole juuri nyt saatavilla"
     },
     "editor": {
+        "layout": "Asettelu",
+        "layout_helper": "Täysi näyttää kunkin pysäkin lähdöt. Tiivis on rivi pysäkkiä kohden seuraavine lähtöineen. Rivi on yksi ainoa rivi, jossa on lähin lähtö.",
+        "layout_full": "Täysi",
+        "layout_compact": "Tiivis",
+        "layout_line": "Rivi",
         "title": "Otsikko",
         "icon": "Kuvake",
         "title_helper": "Tyhjäksi jätettynä käytetään pysäkin nimeä, kun vain yksi anturi on lisätty kortille. Otsikko on Pysäkit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sisällöksi välilyönti.",
