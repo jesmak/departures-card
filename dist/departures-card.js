@@ -1748,8 +1748,13 @@ var lookLine = /* @__PURE__ */ (() => i`
         margin-inline-end: 0;
     }
 
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
     .look-line-iconic .look-line-label {
-        display: none;
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
     }
 `)();
 function lineRest(parts, fit) {
@@ -1782,19 +1787,19 @@ function lineRest(parts, fit) {
     </span>`;
 }
 var SLACK_PX = 0.01;
+var LABEL_ROOM_PX = 24;
 function measureLine(root, drawn) {
   const cut = (part) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX;
   const empty = (part) => !part || !part.textContent?.trim() && !part.childElementCount;
   const main = root.querySelector(".look-line-main");
   const text = root.querySelector(".look-line-label");
-  let label = drawn.label;
+  let label = true;
   if (text && main) {
-    if (label) {
-      text.dataset.width = String(text.offsetWidth);
+    if (drawn.label) {
       label = !cut(main);
     } else {
       const free = root.querySelector(".look-line-rest")?.clientWidth ?? 0;
-      label = !cut(main) && free >= Number(text.dataset.width ?? Infinity);
+      label = !cut(main) && free >= text.offsetWidth + LABEL_ROOM_PX;
     }
   }
   const long = root.querySelector(".look-rest-long");
