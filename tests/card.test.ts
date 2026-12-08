@@ -1277,18 +1277,18 @@ describe("the compact and line layouts", () => {
 
     it("shows the soonest departure in line, with the other stop's countdown at its end", async () => {
         const root = (await card(state(), { layout: "line", ...twoStops })).shadowRoot!;
-        expect(text(root.querySelector(".l-main"))).toBe("Lappeenranta");
+        expect(text(root.querySelector(".look-line-main"))).toBe("Lappeenranta");
         expect(text(root.querySelector(".l-count"))).toBe("9 min");
-        expect(text(root.querySelector(".rest-long"))).toBe("Skinnarila 39 min");
-        expect(root.querySelector(".rest-item ha-icon")!.getAttribute("icon")).toBe("mdi:bus");
+        expect(text(root.querySelector(".look-rest-long"))).toBe("Skinnarila 39 min");
+        expect(root.querySelector(".look-rest-item ha-icon")!.getAttribute("icon")).toBe("mdi:bus");
         expect(root.querySelector(".look-title")).toBeNull();
     });
 
     it("gives one stop's line the time after its next departure, and says why there is none", async () => {
         const root = (await card(state(), { layout: "line" })).shadowRoot!;
-        expect(text(root.querySelector(".rest-long"))).toMatch(/^sitten \d\d\.\d\d$/);
+        expect(text(root.querySelector(".look-rest-long"))).toMatch(/^sitten \d\d\.\d\d$/);
         const empty = (await card(hass({ "sensor.kauppatori": [] }), { layout: "line" })).shadowRoot!;
-        expect(text(empty.querySelector(".l-main"))).toBe(translate("fi", "common.no_departures"));
+        expect(text(empty.querySelector(".look-line-main"))).toBe(translate("fi", "common.no_departures"));
     });
 
     it("opens the departure's popup from a compact row and from the line", async () => {
@@ -1322,15 +1322,15 @@ describe("the compact and line layouts", () => {
                     await nextFrame();
                     await element.updateComplete;
                 }
-                const className = element.shadowRoot!.querySelector("ha-card")!.className;
+                const className = element.shadowRoot!.querySelector(".look-line")!.className;
                 document.body.innerHTML = "";
-                return className.match(/fit-\w+/)![0];
+                return className.match(/look-fit-\w+/)![0];
             };
-            expect(await fit(twoStops, [])).toBe("fit-words");
-            expect(await fit(twoStops, ["rest-long"])).toBe("fit-icons");
-            expect(await fit(twoStops, ["rest-long", "rest-short"])).toBe("fit-none");
+            expect(await fit(twoStops, [])).toBe("look-fit-words");
+            expect(await fit(twoStops, ["look-rest-long"])).toBe("look-fit-icons");
+            expect(await fit(twoStops, ["look-rest-long", "look-rest-short"])).toBe("look-fit-none");
             // One stop's "then" has no icons to fall back on.
-            expect(await fit({}, ["rest-long"])).toBe("fit-none");
+            expect(await fit({}, ["look-rest-long"])).toBe("look-fit-none");
         } finally {
             if (scrollWidth) {
                 Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
@@ -1373,11 +1373,35 @@ describe("the compact and line layouts", () => {
         expect(combined.querySelector(".c-row .c-alert")!.getAttribute("title")).toBe(named);
         document.body.innerHTML = "";
         const line = (await card(down(), { layout: "line", ...twoStops })).shadowRoot!;
-        expect(line.querySelector(".rest-long .l-alert")!.getAttribute("title")).toBe(translate("fi", "common.unavailable"));
-        expect(line.querySelector(".rest-short .l-alert")).not.toBeNull();
+        expect(line.querySelector(".look-rest-long .alert")!.getAttribute("title")).toBe(translate("fi", "common.unavailable"));
+        expect(line.querySelector(".look-rest-short .alert")).not.toBeNull();
         document.body.innerHTML = "";
         const fine = (await card(state(), { layout: "line", ...twoStops })).shadowRoot!;
         expect(fine.querySelector(".alert")).toBeNull();
+    });
+
+    it("moves a single stop's subtitle under the destination only when the header row can't fit it", async () => {
+        const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+        Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+            configurable: true,
+            get(this: HTMLElement) {
+                return this.classList.contains("look-title") ? 500 : 0;
+            },
+        });
+        try {
+            const element = await card(state(), { layout: "compact", entities: [{ entity: "sensor.kauppatori", subtitle: "keskustaan" }] });
+            for (let frame = 0; frame < 3; frame++) {
+                await nextFrame();
+                await element.updateComplete;
+            }
+            expect(element.shadowRoot!.querySelector(".head-sub")).toBeNull();
+            expect(text(element.shadowRoot!.querySelector(".c-sub"))).toBe("keskustaan");
+        } finally {
+            if (scrollWidth) {
+                Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
+            }
+        }
     });
 
     it("refuses an unknown layout", () => {

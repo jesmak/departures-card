@@ -167,17 +167,6 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         align-self: center;
     }
 
-    .l-alert {
-        --mdc-icon-size: 16px;
-        display: inline-flex;
-        vertical-align: -3px;
-        margin-inline-end: 6px;
-    }
-
-    .rest-short .l-alert {
-        margin-inline-end: 0;
-    }
-
     /* line: one row of a sections view, as package-tracker-card's. */
     ha-card.line {
         box-sizing: border-box;
@@ -186,14 +175,9 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         overflow: hidden;
     }
 
+    /* The row is the shared look-line, drawn as a button, as a tap opens the departure. */
     .l-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
         width: 100%;
-        height: 100%;
-        box-sizing: border-box;
-        padding: 12px;
         border: none;
         background: none;
         color: inherit;
@@ -214,17 +198,7 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         outline-offset: -2px;
     }
 
-    .l-main {
-        flex: 0 1 auto;
-        min-width: 0;
-        font-size: 16px;
-        line-height: 24px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .l-main.l-msg {
+    .l-msg {
         color: var(--secondary-text-color);
     }
 
@@ -238,51 +212,7 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         white-space: nowrap;
     }
 
-    /* The rest in words and as icons lie in one cell, the hidden one keeping its width, so the words can be measured
-       for whether they fit whichever is shown. Its basis is 0, so the destination has the first claim on the room. */
-    .l-rest {
-        flex: 1 1 0;
-        min-width: 0;
-        display: grid;
-        justify-items: end;
-        font-size: 13px;
-        line-height: 20px;
-        color: var(--secondary-text-color);
-    }
-
-    .rest-long,
-    .rest-short {
-        grid-area: 1 / 1;
-        max-width: 100%;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .rest-short {
-        display: flex;
-        gap: 10px;
-        visibility: hidden;
-    }
-
-    .fit-icons .rest-long,
-    .fit-none .rest-long {
-        visibility: hidden;
-    }
-
-    .fit-icons .rest-short {
-        visibility: visible;
-    }
-
-    .rest-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
-        --mdc-icon-size: 16px;
-    }
-
-    .rest-item ha-icon {
-        display: flex;
+    .alert.look-rest-icon {
+        flex: none;
     }
 `)();

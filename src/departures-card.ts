@@ -31,7 +31,8 @@ import { ScrollFade, fadeStyles } from "./fade";
 import type { HassEntity, HomeAssistant } from "./hass";
 import { cardSize, filledHeights, gridRows, heightStyle, removedOptions, rowsHeight, validHeight, validRows } from "./list-size";
 import { MIN_COLUMNS, compactRows, layoutStyles, rowsPx, soonest } from "./layouts";
-import { lookHeader, lookScroll, markBar } from "./look";
+import { lineRest, lookHeader, lookLine, lookScroll, markBar, measureLine } from "./look";
+import type { LineFit, LinePart } from "./look";
 import { browserLanguage, translate } from "./localize/localize";
 import { DESTINATIONS, LAYOUTS, NOTICE_MODES } from "./types";
 import type { Departure, DeparturesCardConfig, Layout, NoticeMode, SectionConfig, ShownDeparture } from "./types";
@@ -92,13 +93,6 @@ interface Stop {
     body: () => TemplateResult | TemplateResult[];
 }
 
-/** What `line` says at its end, in words and, for another stop, as its mode's icon and countdown. */
-interface LinePart {
-    long: string;
-    short?: string;
-    icon?: string;
-}
-
 /** A stop's notices behind its button, for their popup. */
 interface NoticeSet {
     name: string;
@@ -145,7 +139,9 @@ export class DeparturesCard extends LitElement {
     /** Under 400 px of card, which gives it the look's narrower padding. */
     @state() private narrow = false;
     /** How `line` says the rest: in words while they fit, as icons with their countdowns, or not at all. */
-    @state() private lineFit: "words" | "icons" | "none" = "words";
+    @state() private lineFit: LineFit = { rest: "words", label: true };
+    /** Compact's subtitle under the destination, as the header row can't fit it beside a long name. */
+    @state() private subBelow = false;
 
     /** The departure whose details are open in the popup, by its key. */
     @state() private open?: string;
@@ -158,7 +154,11 @@ export class DeparturesCard extends LitElement {
     private dismissed?: string;
     private readonly hideDetails = (): void => this.renderRoot.querySelector<HTMLElement>(".details")?.hidePopover();
     private ticker?: ReturnType<typeof setInterval>;
-    private readonly resizes = new ResizeObserver(() => this.measureSoon());
+    // A new width may fit compact's subtitle in the header again, so it goes back there to be measured.
+    private readonly resizes = new ResizeObserver(() => {
+        this.subBelow = false;
+        this.measureSoon();
+    });
     private frame?: number;
 
     constructor() {
@@ -325,7 +325,7 @@ export class DeparturesCard extends LitElement {
                 this.narrow = !this.narrow;
                 return;
             }
-            if (this.fitLine()) {
+            if (this.fitLine() || this.fitHeader()) {
                 return;
             }
             this.alignBadges();
@@ -469,7 +469,11 @@ export class DeparturesCard extends LitElement {
                   ${this.headerIcon()}
                   <div class="head-text">
                       <span class="look-title" title=${stop.name}>${stop.name}</span>
-                      ${stop.subtitle ? html`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : nothing}
+                      ${
+                          stop.subtitle && (layout === "full" || !this.subBelow)
+                              ? html`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>`
+                              : nothing
+                      }
                   </div>
                   ${layout === "full" ? this.noticeButton(stop) : nothing}
               </div>`
@@ -1002,14 +1006,15 @@ export class DeparturesCard extends LitElement {
 
     /**
      * A compact row: the next departure's badge, its destination with the stop's name and subtitle under it, and its
-     * countdown with the next time under it. The stop and its subtitle are named only where the header doesn't already.
+     * countdown with the next time under it. The stop is named only where the header doesn't already.
      */
     private compactRow(stop: Stop, named: boolean): TemplateResult {
         const { next, then, key } = this.picked(stop);
         if (!next || !key) {
             return html`<div class="c-row c-msg">${this.emptyText(stop)}</div>`;
         }
-        const sub = named ? "" : [stop.name, stop.subtitle].filter(Boolean).join(" · ");
+        // Under a header that names the stop, its subtitle is here only when the header can't fit it beside the name.
+        const sub = named ? (this.subBelow ? stop.subtitle : "") : [stop.name, stop.subtitle].filter(Boolean).join(" · ");
         return html`<button class="c-row" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
             ${this.badge(next, "large")}
             <span class="c-what">
@@ -1031,15 +1036,16 @@ export class DeparturesCard extends LitElement {
     private renderLine(stops: Stop[]): TemplateResult {
         const picks = stops.map((stop) => this.picked(stop));
         const first = soonest(picks.map((pick) => pick.next));
-        const fit = `fit-${this.lineFit}`;
+        const fit = `look-fit-${this.lineFit.rest}`;
         if (first < 0) {
             const text = stops.length
                 ? this.emptyText(stops.find((stop) => stop.problems.length) ?? stops[0])
                 : this.text("common.no_entities");
             const icon = this.config?.icon || MODE_ICONS.other;
-            return html`<ha-card class="line ${fit}">
-                <div class="l-row">
-                    <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span><span class="l-main l-msg" title=${text}>${text}</span>
+            return html`<ha-card class="line">
+                <div class="l-row look-line">
+                    <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span
+                    ><span class="look-line-main l-msg" title=${text}>${text}</span>
                 </div>
             </ha-card>`;
         }
@@ -1048,6 +1054,9 @@ export class DeparturesCard extends LitElement {
             return html``;
         }
         const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next!);
+        // Every sensor that can't be shown, whether its stop has nothing else or it is one of a combined list.
+        const problems = stops.flatMap((stop) => stop.problems);
+        const alert: LinePart[] = problems.length ? [{ icon: "mdi:alert-outline", tone: "alert", title: problems.join("\n") }] : [];
         const parts: LinePart[] = others.length
             ? others.map((other) => ({
                   long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
@@ -1058,49 +1067,40 @@ export class DeparturesCard extends LitElement {
               ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }]
               : [];
         const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
-        // Every sensor that can't be shown, whether its stop has nothing else or it is one of a combined list.
-        const alert = this.alert(
-            stops.flatMap((stop) => stop.problems),
-            "l-alert",
-        );
-        return html`<ha-card class="line ${fit}">
-            <button class="l-row" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
+        return html`<ha-card class="line">
+            <button class="l-row look-line ${fit}" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
                 <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
-                <span class="l-main" title=${next.headsign ?? nothing}>${next.headsign ?? ""}</span>
+                <span class="look-line-main" title=${next.headsign ?? nothing}>${next.headsign ?? ""}</span>
                 <span class="l-count">${this.countdownText(next)}</span>
-                <span class="l-rest">
-                    <span class="rest-long" aria-hidden=${this.lineFit === "words" ? "false" : "true"}
-                        >${alert}${parts.map((part) => part.long).join(" · ")}</span
-                    >
-                    <span class="rest-short" aria-hidden=${this.lineFit === "icons" ? "false" : "true"}>
-                        ${alert}
-                        ${parts.map((part) =>
-                            part.short && part.icon
-                                ? html`<span class="rest-item" title=${part.long}><ha-icon icon=${part.icon}></ha-icon>${part.short}</span>`
-                                : nothing,
-                        )}
-                    </span>
-                </span>
+                ${lineRest([...alert, ...parts], this.lineFit)}
             </button>
         </ha-card>`;
     }
 
     /**
-     * `line` says the rest in words while they fit beside the destination and countdown, then as icons with their
-     * countdowns, and then not at all. Both are always laid out, so each can be measured whichever is shown. True when the
-     * fit changed, as the next render measures again.
+     * Moves compact's subtitle under the destination when the header row cuts it or the stop's name beside it. True
+     * when it moved, as the next render measures again.
      */
+    private fitHeader(): boolean {
+        if (this.layoutOf() !== "compact" || this.subBelow) {
+            return false;
+        }
+        const cut = (part: HTMLElement | null) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX;
+        const sub = this.renderRoot.querySelector<HTMLElement>(".look-header .head-sub");
+        if (sub && (cut(sub) || cut(this.renderRoot.querySelector<HTMLElement>(".look-header .look-title")))) {
+            this.subBelow = true;
+            return true;
+        }
+        return false;
+    }
+
+    /** Measures the line, as `measureLine()` says. True when its fit changed, as the next render measures again. */
     private fitLine(): boolean {
         if (this.layoutOf() !== "line") {
             return false;
         }
-        const fits = (selector: string) => {
-            const part = this.renderRoot.querySelector<HTMLElement>(selector);
-            return !part || !part.textContent?.trim() || part.scrollWidth <= part.clientWidth + SLACK_PX;
-        };
-        const short = this.renderRoot.querySelector<HTMLElement>(".rest-short");
-        const fit = fits(".rest-long") ? "words" : short?.childElementCount && fits(".rest-short") ? "icons" : "none";
-        if (fit !== this.lineFit) {
+        const fit = measureLine(this.renderRoot, this.lineFit);
+        if (fit.rest !== this.lineFit.rest || fit.label !== this.lineFit.label) {
             this.lineFit = fit;
             return true;
         }
@@ -1217,6 +1217,7 @@ export class DeparturesCard extends LitElement {
         return [
             lookHeader,
             lookScroll,
+            lookLine,
             layoutStyles,
             css`
                 /* The card is the container its stops measure, so two sit side by side by the card's own width. */
