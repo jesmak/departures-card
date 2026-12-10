@@ -51,7 +51,7 @@
         "layout_line": "Line",
         "title": "Title",
         "icon": "Icon",
-        "title_helper": "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",
+        "title_helper": "Left empty, the title shown is the stop's name when the card has only one sensor, or Stops when it has more. If a space is set as its content, the title is hidden.",
         "entities": "Stops",
         "entities_helper": "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",
         "entity": "Departures sensor",
