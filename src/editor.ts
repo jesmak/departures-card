@@ -4,12 +4,13 @@
  * reads it. Its `rows`, `height` and `hide_scrollbar` are
  * set in YAML only, as a sections view's layout tab sets the card's height, as on the other list cards.
  */
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
 import { DEFAULT_DEPARTURES } from "./const";
 import { departuresSensors, sectionsOf } from "./departures";
+import { dropdown, editorHelperStyle, helperOf, layoutField } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { DESTINATIONS, LAYOUTS, NOTICE_MODES } from "./types";
@@ -40,11 +41,7 @@ const FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
  */
 function stopsSchema(hass: HomeAssistant, text: (key: string) => string, layout: Layout) {
     return [
-        {
-            name: "layout",
-            required: true,
-            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
-        },
+        layoutField(LAYOUTS, text),
         ...(layout === "line" ? [] : [{ name: "title", selector: { text: {} } }]),
         { name: "icon", selector: { icon: {} } },
         {
@@ -72,24 +69,14 @@ function stopsSchema(hass: HomeAssistant, text: (key: string) => string, layout:
 
 /** The options the layout reads. */
 function optionsSchema(text: (key: string) => string, layout: Layout) {
-    const schema = [
+    const schema: Record<string, unknown>[] = [
         { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
-        {
-            name: "destination",
-            selector: {
-                select: { mode: "dropdown", options: DESTINATIONS.map((value) => ({ value, label: text(`editor.destination_${value}`) })) },
-            },
-        },
+        dropdown("destination", DESTINATIONS, text),
         { name: "show_cancelled", selector: { boolean: {} } },
-        {
-            name: "notices",
-            selector: {
-                select: { mode: "dropdown", options: NOTICE_MODES.map((value) => ({ value, label: text(`editor.notices_${value}`) })) },
-            },
-        },
+        dropdown("notices", NOTICE_MODES, text),
         { name: "combine", selector: { boolean: {} } },
     ];
-    return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name));
+    return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name as string));
 }
 
 /**
@@ -159,7 +146,7 @@ class DeparturesCardEditor extends LitElement {
                 .computeHelper=${(entry: SchemaEntry) => (["title", "layout"].includes(entry.name) ? this.helper(entry.name) : undefined)}
                 @value-changed=${this.valueChanged}
             ></ha-form>
-            <p class="helper">${this.text("editor.entities_helper")}</p>
+            <p class="editor-helper">${this.text("editor.entities_helper")}</p>
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
@@ -172,15 +159,7 @@ class DeparturesCardEditor extends LitElement {
     }
 
     static get styles(): CSSResultGroup {
-        return css`
-            .helper {
-                margin: 8px 0 16px;
-                padding: 0 16px;
-                font-size: 12px;
-                line-height: 1.4;
-                color: var(--secondary-text-color);
-            }
-        `;
+        return [editorHelperStyle];
     }
 
     private valueChanged(event: CustomEvent<{ value: DeparturesCardConfig }>): void {
@@ -193,9 +172,7 @@ class DeparturesCardEditor extends LitElement {
     }
 
     private helper(name: string): string | undefined {
-        const key = `editor.${name}_helper`;
-        const helper = translate(this.language(), key);
-        return helper === key ? undefined : helper;
+        return helperOf((key) => this.text(key), name);
     }
 
     private language(): string {

@@ -51,7 +51,7 @@
         "layout_line": "Rivi",
         "title": "Otsikko",
         "icon": "Kuvake",
-        "title_helper": "Tyhjäksi jätettynä käytetään pysäkin nimeä, kun vain yksi anturi on lisätty kortille. Otsikko on Pysäkit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sisällöksi välilyönti.",
+        "title_helper": "Tyhjäksi jätettynä otsikkona näytetään pysäkin nimi, kun kortilla on vain yksi anturi, tai Pysäkit, kun antureita on enemmän. Jos sisällöksi asetetaan välilyönti, otsikko piilotetaan.",
         "entities": "Pysäkit",
         "entities_helper": "Pysäkkianturit, kukin omana osionaan tai kaikki yhtenä listana. Kadun molemmat puolet mahtuvat samaan korttiin.",
         "entity": "Pysäkkianturi",

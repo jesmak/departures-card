@@ -823,6 +823,32 @@ function isLight(hex) {
   return 1.05 / (luminance + 0.05) < 4.5;
 }
 
+// src/editor-parts.ts
+function helperOf(text, name) {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper;
+}
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
+}
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
+var editorHelperStyle = /* @__PURE__ */ (() => i`
+    .editor-helper {
+        margin: 8px 0 24px;
+        padding: 0 16px;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--secondary-text-color);
+    }
+`)();
+
 // src/localize/languages/en.json
 var en_default = {
   common: {
@@ -877,7 +903,7 @@ var en_default = {
     layout_line: "Line",
     title: "Title",
     icon: "Icon",
-    title_helper: "Left empty, the stop's name is used when the card has only one sensor. The title is Stops when there are more sensors. If you want no title at all, set it to a space.",
+    title_helper: "Left empty, the title shown is the stop's name when the card has only one sensor, or Stops when it has more. If a space is set as its content, the title is hidden.",
     entities: "Stops",
     entities_helper: "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",
     entity: "Departures sensor",
@@ -956,7 +982,7 @@ var fi_default = {
     layout_line: "Rivi",
     title: "Otsikko",
     icon: "Kuvake",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 k\xE4ytet\xE4\xE4n pys\xE4kin nime\xE4, kun vain yksi anturi on lis\xE4tty kortille. Otsikko on Pys\xE4kit, kun antureita on useampi. Jos et halua otsikkoa ollenkaan, laita sis\xE4ll\xF6ksi v\xE4lily\xF6nti.",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n pys\xE4kin nimi, kun kortilla on vain yksi anturi, tai Pys\xE4kit, kun antureita on enemm\xE4n. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
     entities: "Pys\xE4kit",
     entities_helper: "Pys\xE4kkianturit, kukin omana osionaan tai kaikki yhten\xE4 listana. Kadun molemmat puolet mahtuvat samaan korttiin.",
     entity: "Pys\xE4kkianturi",
@@ -1032,11 +1058,7 @@ var DEFAULTS = {
 var FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
 function stopsSchema(hass, text, layout) {
   return [
-    {
-      name: "layout",
-      required: true,
-      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
-    },
+    layoutField(LAYOUTS, text),
     ...layout === "line" ? [] : [{ name: "title", selector: { text: {} } }],
     { name: "icon", selector: { icon: {} } },
     {
@@ -1064,19 +1086,9 @@ function stopsSchema(hass, text, layout) {
 function optionsSchema(text, layout) {
   const schema = [
     { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
-    {
-      name: "destination",
-      selector: {
-        select: { mode: "dropdown", options: DESTINATIONS.map((value) => ({ value, label: text(`editor.destination_${value}`) })) }
-      }
-    },
+    dropdown("destination", DESTINATIONS, text),
     { name: "show_cancelled", selector: { boolean: {} } },
-    {
-      name: "notices",
-      selector: {
-        select: { mode: "dropdown", options: NOTICE_MODES.map((value) => ({ value, label: text(`editor.notices_${value}`) })) }
-      }
-    },
+    dropdown("notices", NOTICE_MODES, text),
     { name: "combine", selector: { boolean: {} } }
   ];
   return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name));
@@ -1135,7 +1147,7 @@ var DeparturesCardEditor = class extends i4 {
                 .computeHelper=${(entry) => ["title", "layout"].includes(entry.name) ? this.helper(entry.name) : void 0}
                 @value-changed=${this.valueChanged}
             ></ha-form>
-            <p class="helper">${this.text("editor.entities_helper")}</p>
+            <p class="editor-helper">${this.text("editor.entities_helper")}</p>
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
@@ -1147,15 +1159,7 @@ var DeparturesCardEditor = class extends i4 {
         `;
   }
   static get styles() {
-    return i`
-            .helper {
-                margin: 8px 0 16px;
-                padding: 0 16px;
-                font-size: 12px;
-                line-height: 1.4;
-                color: var(--secondary-text-color);
-            }
-        `;
+    return [editorHelperStyle];
   }
   valueChanged(event) {
     const config = configFromForm(event.detail.value);
@@ -1165,9 +1169,7 @@ var DeparturesCardEditor = class extends i4 {
     return translate(this.language(), key);
   }
   helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
+    return helperOf((key) => this.text(key), name);
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
