@@ -1873,7 +1873,7 @@ var DeparturesCard = class extends i4 {
     };
     new ScrollFade(
       this,
-      () => this.renderRoot.querySelectorAll(".stops"),
+      () => this.renderRoot.querySelectorAll(".look-scroll"),
       () => this.config?.hide_scrollbar === true ? "fade" : "both"
     );
   }
@@ -2164,7 +2164,7 @@ var DeparturesCard = class extends i4 {
     return b2`
             <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
                 ${headerRow}
-                ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : b2`<div class="stops look-scroll">
+                ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : b2`<div class="stops ${this.panels ? "look-scroll" : ""}">
                               ${stops.map(
       (each) => b2`<section class=${this.panels ? "panel" : ""}>
                                           ${each === stop ? A : this.heading(each)} ${each.body()}
@@ -2345,7 +2345,7 @@ var DeparturesCard = class extends i4 {
     )}
             ${next ? this.next(next, keyOf(next), mixed) : A}
             ${rest.length ? b2`<div class="rule">${labels.size === 1 ? b2`<span>${[...labels][0]}</span>` : A}</div>
-                          <div class="rows">
+                          <div class="rows ${this.panels ? "" : "look-scroll"}">
                               ${c4(
       rest,
       (departure) => departure.key,
@@ -2992,8 +2992,55 @@ var DeparturesCard = class extends i4 {
                 /* In the narrow card's 12 px padding the stops keep 6 px before the scrollbar, as in the look's 16 px, so the
                    lit area reaches 4 px past a line's end as past its start and still stops 2 px short of the bar. The title
                    row ends as far in, so its subtitle stays over the times. */
-                .narrow .stops {
+                .narrow .look-scroll {
                     padding-inline-end: 6px;
+                }
+
+                /* Over one stop's scrolling rows, its other parts end as far in as the rows do. */
+                .narrow .stops:not(.look-scroll) > section > :not(.rows) {
+                    margin-inline-end: 2px;
+                }
+
+                .narrow .stops:not(.look-scroll) > section > .next {
+                    width: calc(100% - 2px);
+                }
+
+                /* One stop scrolls only its later departures, and its notices and next departure stay over them. The rows
+                   take the room those leave, and reach 4 px past a line's start for its lit area, as the panels do. */
+                .held > .stops:not(.look-scroll) {
+                    grid-template-rows: minmax(0, 1fr);
+                    overflow: visible;
+                }
+
+                .held > .stops:not(.look-scroll) > section {
+                    display: flex;
+                    flex-direction: column;
+                    min-height: 0;
+                }
+
+                .held > .stops:not(.look-scroll) > section > * {
+                    flex: none;
+                }
+
+                .held > .stops:not(.look-scroll) .rows {
+                    flex: 1 1 0;
+                    min-height: 0;
+                }
+
+                .rows.look-scroll {
+                    margin-inline-start: -4px;
+                    padding-inline-start: 4px;
+                    overflow-x: hidden;
+                }
+
+                /* The bar spans the rows' content: under the rows' 1 px padding and a row's own 6 px, and a row's 6 px short
+                   of the end. */
+                .rows.look-scroll::-webkit-scrollbar-track {
+                    margin-block: 7px 6px;
+                }
+
+                .two-lines .rows.look-scroll::-webkit-scrollbar-track {
+                    margin-block: 6px 5px;
                 }
 
                 .narrow .look-header {
@@ -3036,6 +3083,13 @@ var DeparturesCard = class extends i4 {
                    rest keeps the next departure's lit area 2 px off the title row and its icon. */
                 .stops > section:first-child > .next:first-child {
                     margin-top: 4px;
+                }
+
+                /* The narrow card's padding is 4 px less at the top and the bottom, which would leave those 8 px under the
+                   last row, as the rows end on a sections view's row every two departures. Half of them go under the title.
+                   Departures on two lines are 48 px, so their room under the last row changes with the height. */
+                .narrow.stop-title:not(.two-lines) > .stops > section:first-child > .next:first-child {
+                    margin-top: 8px;
                 }
 
                 /* A lone value at the card's edge has its figures in their own widths, as a 1 in a digit's full width
@@ -3274,6 +3328,12 @@ var DeparturesCard = class extends i4 {
                     font-size: 11px;
                     line-height: 1;
                     color: var(--secondary-text-color);
+                }
+
+                /* Centred between the next departure's lit area and the first row's, which the line itself is not. */
+                .rule > span {
+                    position: relative;
+                    top: -1px;
                 }
 
                 .rule::before {

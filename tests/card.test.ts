@@ -803,18 +803,29 @@ describe("the card's height", () => {
         ]);
     });
 
-    it.each<[string, Partial<DeparturesCardConfig>, string[]]>([
-        ["with its scrollbar", {}, ["fades", "fade-bottom"]],
-        ["with its scrollbar hidden", { hide_scrollbar: true }, ["fades", "scroll-hidden", "fade-bottom"]],
-    ])("fades the stops' edge where they run on, %s", async (_name, extra, classes) => {
+    it.each<[string, Partial<DeparturesCardConfig>, string, string[]]>([
+        ["one stop's later departures run on, with its scrollbar", {}, ".rows", ["fades", "fade-bottom"]],
+        [
+            "one stop's later departures run on, with its scrollbar hidden",
+            { hide_scrollbar: true },
+            ".rows",
+            ["fades", "scroll-hidden", "fade-bottom"],
+        ],
+        ["the panels run on", { entities: ["sensor.kauppatori", "sensor.works"] }, ".stops", ["fades", "fade-bottom"]],
+    ])("fades the edge where %s", async (_name, extra, scroller, classes) => {
         vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-        const element = await card(hass({ "sensor.kauppatori": [departure("a", 11), departure("b", 20)] }), { rows: 3, ...extra });
-        const stops = element.shadowRoot!.querySelector<HTMLElement>(".stops")!;
-        Object.defineProperty(stops, "scrollHeight", { value: 600, configurable: true });
-        Object.defineProperty(stops, "clientHeight", { value: 200, configurable: true });
+        const state = hass({
+            "sensor.kauppatori": [departure("a", 11), departure("b", 20)],
+            "sensor.works": [departure("c", 12), departure("d", 25)],
+        });
+        const element = await card(state, { rows: 3, ...extra });
+        const part = element.shadowRoot!.querySelector<HTMLElement>(scroller)!;
+        expect([...element.shadowRoot!.querySelectorAll(".look-scroll")]).toEqual([part]);
+        Object.defineProperty(part, "scrollHeight", { value: 600, configurable: true });
+        Object.defineProperty(part, "clientHeight", { value: 200, configurable: true });
         element.requestUpdate();
         await element.updateComplete;
-        expect([...stops.classList].filter((name) => name !== "stops" && name !== "look-scroll")).toEqual(classes);
+        expect([...part.classList].filter((name) => !["stops", "rows", "look-scroll"].includes(name))).toEqual(classes);
     });
 
     // happy-dom lays nothing out, so the card's parts are where these say: the card from 0, its stops from 60 and as tall
