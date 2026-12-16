@@ -273,7 +273,7 @@ describe("arrivals and directions", () => {
     it("says an empty arrivals board has nothing coming in", async () => {
         const root = (await card(hass({ "sensor.saapuvat": { departures: [], direction: "arrivals" } }), { entities: ["sensor.saapuvat"] }))
             .shadowRoot!;
-        expect(text(root.querySelector(".message"))).toBe("Ei saapuvia");
+        expect(text(root.querySelector(".look-message-words"))).toBe("Ei saapuvia");
     });
 
     it("draws a cancelled flight's badge as an outline, not white on the theme's grey", async () => {
@@ -321,7 +321,7 @@ describe("arrivals and directions", () => {
             "Esimerkkilä, Toinen Saapuvat",
             "Ei saapuvia",
         ],
-        ["every sensor broken", ["sensor.pois", "sensor.puuttuu"], "sensor.pois, sensor.puuttuu", "Entiteettiä sensor.puuttuu ei löydy"],
+        ["every sensor broken", ["sensor.pois", "sensor.puuttuu"], "Pysäkit", "Pysäkkianturia ei löydy"],
     ])("one list's heading and empty text: %s", async (_case, entities, heading, empty) => {
         const none: Departure[] = [];
         const state = hass({
@@ -334,20 +334,24 @@ describe("arrivals and directions", () => {
         });
         state.states["sensor.pois"] = { entity_id: "sensor.pois", state: "unavailable", last_changed: "", attributes: {} };
         const root = (await card(state, { entities, combine: true })).shadowRoot!;
-        expect(text(root.querySelector(".head-text"))).toBe(heading);
-        expect([...root.querySelectorAll(".message")].map(text).at(-1)).toBe(empty);
+        expect(text(root.querySelector(".look-header"))).toBe(heading);
+        expect([...root.querySelectorAll(".look-message-words")].map(text).at(-1)).toBe(empty);
     });
 
-    it("names an unavailable sensor in one list, and says nothing is coming only when something can be shown", async () => {
+    it("counts the sensors one list can't show over it, and says only what needs a change when it can show none", async () => {
         const state = hass({ "sensor.lahtevat": DEPARTURES });
         state.states["sensor.pois"] = { entity_id: "sensor.pois", state: "unavailable", last_changed: "", attributes: {} };
         const shown = (await card(state, { entities: ["sensor.pois", "sensor.lahtevat"], combine: true })).shadowRoot!;
-        expect(text(shown.querySelector(".message"))).toBe("sensor.pois ei ole juuri nyt saatavilla");
+        expect(text(shown.querySelector("section > .look-message .look-message-words"))).toBe(
+            "Yhden anturin tiedot eivät ole juuri nyt saatavilla",
+        );
+        expect([...shown.querySelectorAll(".look-ids div")].map(text)).toEqual(["sensor.pois"]);
+        state.states["sensor.pois2"] = { ...state.states["sensor.pois"], entity_id: "sensor.pois2" };
+        const two = (await card(state, { entities: ["sensor.pois", "sensor.pois2", "sensor.lahtevat"], combine: true })).shadowRoot!;
+        expect(text(two.querySelector(".look-message-words"))).toBe("2 anturin tiedot eivät ole juuri nyt saatavilla");
         const none = (await card(state, { entities: ["sensor.pois", "sensor.puuttuu"], combine: true })).shadowRoot!;
-        expect([...none.querySelectorAll(".message")].map(text)).toEqual([
-            "sensor.pois ei ole juuri nyt saatavilla",
-            "Entiteettiä sensor.puuttuu ei löydy",
-        ]);
+        expect([...none.querySelectorAll(".look-middle .look-message-words")].map(text)).toEqual(["Pysäkkianturia ei löydy"]);
+        expect([...none.querySelectorAll(".look-ids div")].map(text)).toEqual(["sensor.puuttuu"]);
     });
 
     it("has nothing to combine in one sensor given twice, and shows it as it would without combine", async () => {
@@ -378,7 +382,7 @@ describe("arrivals and directions", () => {
             await card(state, { entities: ["sensor.lahtevat", "sensor.toinen", "sensor.lahtevat", "sensor.puuttuu"], combine: true })
         ).shadowRoot!;
         expect(text(root.querySelector(".head-text"))).toBe("Esimerkkilä, Toinen Lähtevät");
-        expect(text(root.querySelector(".message"))).toBe("Entiteettiä sensor.puuttuu ei löydy");
+        expect(text(root.querySelector(".look-message-words"))).toBe("Pysäkkianturia ei löydy");
         expect(root.querySelector(".next")).not.toBeNull();
     });
 

@@ -90,7 +90,13 @@ describe("departures-card", () => {
     it.each<[string, Partial<DeparturesCardConfig>, string | undefined, string | undefined, string[]]>([
         ["one stop left untitled has its name as the title, and its subtitle beside it", {}, "Kauppatori", "keskustaan", []],
         ["one stop with a title of its own has its heading under it", { title: "Lähdöt" }, "Lähdöt", undefined, ["Kauppatori keskustaan"]],
-        ["a space for a title has none, and the stop's heading", { title: " " }, undefined, undefined, ["Kauppatori keskustaan"]],
+        [
+            "a space for a title has none, and the stop's heading",
+            { title: " ", icon_mode: "custom" },
+            undefined,
+            undefined,
+            ["Kauppatori keskustaan"],
+        ],
         [
             "two stops left untitled are Stops, each with its heading",
             { entities: [{ entity: "sensor.kauppatori", subtitle: "keskustaan" }, "sensor.works"] },
@@ -123,9 +129,34 @@ describe("departures-card", () => {
         expect(await icon({ icon: "mdi:bus" }), "the stop's name as the title").toBe("mdi:bus");
         expect(await icon({ icon: "mdi:bus", title: "Lähdöt" })).toBe("mdi:bus");
         expect(await icon({ icon: "mdi:bus", entities: ["sensor.kauppatori", "sensor.works"] })).toBe("mdi:bus");
-        expect(await icon({ title: "Lähdöt" })).toBeUndefined();
         expect(await icon({ icon: "mdi:bus", title: " " }), "alone without a title").toBe("mdi:bus");
         expect(await icon({ icon: "mdi:bus", title: "" })).toBe("mdi:bus");
+    });
+
+    it("has the soonest departure's mode as its icon, unless the user has chosen one or none", async () => {
+        const state = hass({
+            "sensor.kauppatori": [departure("a", 5, { mode: "tram", cancelled: true }), departure("b", 9, { mode: "tram" })],
+            "sensor.works": [departure("c", 7, { mode: "train" })],
+            "sensor.quiet": [],
+        });
+        const disc = (root: ShadowRoot) => root.querySelector(".look-disc > ha-icon")?.getAttribute("icon");
+        for (const layout of ["full", "compact", "line"] as const) {
+            const icon = async (config: Partial<DeparturesCardConfig>) => disc((await card(state, { layout, ...config })).shadowRoot!);
+            expect(await icon({}), layout).toBe("mdi:tram");
+            expect(await icon({ entities: ["sensor.kauppatori", "sensor.works"] }), layout).toBe("mdi:train");
+            expect(await icon({ entities: ["sensor.quiet"] }), layout).toBe("mdi:transit-connection-variant");
+            expect(await icon({ icon_mode: "auto", icon: "mdi:bus" }), layout).toBe("mdi:tram");
+            expect(await icon({ icon_mode: "custom", icon: "mdi:bus" }), layout).toBe("mdi:bus");
+            expect(await icon({ icon_mode: "custom" }), layout).toBeUndefined();
+        }
+        expect((await card(state, { title: " " })).shadowRoot!.querySelector(".look-header > .look-disc"), "alone").not.toBeNull();
+        expect((await card(state, { title: " ", icon_mode: "custom" })).shadowRoot!.querySelector(".look-header")).toBeNull();
+        // Compact's rows are fixed by the config, its header with the icon alone included.
+        const rows = async (config: Partial<DeparturesCardConfig>) =>
+            (
+                await card(state, { layout: "compact", title: " ", entities: ["sensor.kauppatori", "sensor.works"], ...config })
+            ).getGridOptions().rows;
+        expect([await rows({}), await rows({ icon_mode: "custom" })]).toEqual([3, 3]);
     });
 
     it("puts two stops or more in panels, and one stop or one list in none", async () => {
@@ -466,17 +497,50 @@ describe("departures-card", () => {
     });
 
     it("gives each stop a section with its own heading, and says what is wrong with one that has no departures", async () => {
-        const element = await card(hass({ "sensor.east": [departure("a", 3)], "sensor.west": "unavailable" }), {
+        const state = hass({ "sensor.east": [departure("a", 3)], "sensor.west": "unavailable" });
+        state.states["sensor.west"]!.attributes.friendly_name = "Länsi";
+        const element = await card(state, {
             entities: [{ entity: "sensor.east", name: "Myllymäki", subtitle: "keskustaan päin" }, "sensor.west", "sensor.missing"],
         });
         const sections = [...element.shadowRoot!.querySelectorAll("section")];
-        expect(sections.map((section) => text(section.querySelector(".heading")))).toEqual([
-            "Myllymäki keskustaan päin",
-            "sensor.west",
-            "sensor.missing",
+        expect(sections.map((section) => text(section.querySelector(".heading")))).toEqual(["Myllymäki keskustaan päin", "Länsi", ""]);
+        expect(text(sections[1].querySelector(".look-message-words"))).toBe("Lähtötiedot eivät ole juuri nyt saatavilla");
+        expect(text(sections[2].querySelector(".look-message-words"))).toBe("Pysäkkianturia ei löydy");
+        expect(sections.map((section) => [...section.querySelectorAll(".look-ids div")].map(text))).toEqual([[], [], ["sensor.missing"]]);
+    });
+
+    it("says in the middle what keeps the whole card from showing anything, with only the icon and the title over it", async () => {
+        const state = hass({ "sensor.west": "unavailable", "sensor.east": "unavailable", "sensor.lamp": [] });
+        state.states["sensor.lamp"]!.attributes = { friendly_name: "Lamppu" };
+        const said = async (config: Partial<DeparturesCardConfig>) => {
+            const root = (await card(state, config)).shadowRoot!;
+            return [
+                text(root.querySelector(".look-title")),
+                root.querySelector(".look-middle > ha-icon")?.getAttribute("icon"),
+                text(root.querySelector(".look-middle .look-message-words")),
+                [...root.querySelectorAll(".look-ids div")].map(text).join(" "),
+            ];
+        };
+        const away = ["mdi:cloud-off-outline", "Lähtötiedot eivät ole juuri nyt saatavilla", ""];
+        const missing = "mdi:help-circle-outline";
+        expect(await said({ entities: [{ entity: "sensor.west", name: "Länsi", subtitle: "keskustaan" }] })).toEqual(["Länsi", ...away]);
+        expect(await said({ entities: ["sensor.west", "sensor.east"] })).toEqual(["Pysäkit", ...away]);
+        expect(await said({ entities: ["sensor.gone"] })).toEqual(["Pysäkit", missing, "Pysäkkianturia ei löydy", "sensor.gone"]);
+        expect(await said({ entities: ["sensor.gone", "sensor.gone2", "sensor.west"], layout: "compact" })).toEqual([
+            "Pysäkit",
+            missing,
+            "2 pysäkkianturia ei löydy",
+            "sensor.gone sensor.gone2",
         ]);
-        expect(text(sections[1].querySelector(".message"))).toBe("Lähtötiedot eivät ole juuri nyt saatavilla");
-        expect(text(sections[2].querySelector(".message"))).toBe("Entiteettiä sensor.missing ei löydy");
+        expect(await said({ entities: ["sensor.lamp"] })).toEqual([
+            "Lamppu",
+            missing,
+            "Valittu anturi ei ole pysäkkianturi",
+            "sensor.lamp",
+        ]);
+        expect(await said({ entities: ["sensor.west"], layout: "line" })).toEqual(["", ...away]);
+        const root = (await card(state, { entities: [{ entity: "sensor.west", subtitle: "keskustaan" }] })).shadowRoot!;
+        expect(root.querySelector(".head-sub")).toBeNull();
     });
 
     it("shows the stop's notices in full under its name, behind a button at its end, or not at all", async () => {
@@ -539,7 +603,7 @@ describe("departures-card", () => {
         const stub = (customElements.get("departures-card") as unknown as typeof DeparturesCard).getStubConfig(hass({}));
         expect(stub).toEqual({ entities: [] });
         const element = await card(hass({}), stub as Partial<DeparturesCardConfig>);
-        expect(text(element.shadowRoot!.querySelector(".message"))).toBe(translate("fi", "common.no_entities"));
+        expect(text(element.shadowRoot!.querySelector(".look-middle .look-message-words"))).toBe(translate("fi", "common.no_entities"));
     });
 
     it("refuses a configuration with no usable stops", () => {
@@ -575,8 +639,9 @@ describe("departures-card", () => {
         expect(() => element.setConfig(config({ notices: true }))).toThrow(translate(browserLanguage(), "common.invalid_notices"));
         expect(() => element.setConfig(config({ title: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_title"));
         expect(() => element.setConfig(config({ icon: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_icon"));
+        expect(() => element.setConfig(config({ icon_mode: "own" }))).toThrow(translate(browserLanguage(), "common.invalid_icon_mode"));
         // Left empty in YAML, each is its default.
-        expect(() => element.setConfig(config({ destination: null, notices: null }))).not.toThrow();
+        expect(() => element.setConfig(config({ destination: null, notices: null, icon_mode: null }))).not.toThrow();
     });
 
     it("names every option 3.0.0 took away that a configuration still has, the card's own after the shared ones", () => {
@@ -606,9 +671,7 @@ describe("departures-card", () => {
     // as a tooltip too. A stop's notices are never cut.
     const kauppatori = { entity: "sensor.kauppatori", name: "Kauppatori", subtitle: "keskustaan" };
     const asema = { entity: "sensor.works", name: "Asema" };
-    it.each<
-        [string, Partial<DeparturesCardConfig>, string | undefined, "stated" | "unavailable" | undefined, boolean, string, string | null]
-    >([
+    it.each<[string, Partial<DeparturesCardConfig>, string | undefined, "stated" | undefined, boolean, string, string | null]>([
         ["by its content", { entities: [kauppatori] }, undefined, undefined, false, "Kauppatori", "keskustaan"],
         ["held to a height", { entities: [kauppatori], height: 312 }, undefined, undefined, true, "Kauppatori", "keskustaan"],
         ["held to rows", { entities: [kauppatori], rows: 5 }, undefined, undefined, true, "Kauppatori", "keskustaan"],
@@ -659,49 +722,34 @@ describe("departures-card", () => {
             "Kauppatori, Asema",
             "Lähtevät",
         ],
-        [
-            "held, with its sensor unavailable",
-            { entities: [kauppatori], height: 312 },
-            undefined,
-            "unavailable",
-            true,
-            "Kauppatori",
-            "keskustaan",
-        ],
     ])("shows its cut texts in full on hover, sized %s", async (_name, config, layout, sensors, held, name, subtitle) => {
         const state = hass({
-            "sensor.kauppatori":
-                sensors === "unavailable"
-                    ? "unavailable"
-                    : [
-                          departure("a", 5, { notice: "Lähtee laiturilta 2" }),
-                          departure("c", 8, { cancelled: true, headsign: "Pasila" }),
-                          departure("d", 9, { arrived: true, notice: "Kiertotie" }),
-                      ],
+            "sensor.kauppatori": [
+                departure("a", 5, { notice: "Lähtee laiturilta 2" }),
+                departure("c", 8, { cancelled: true, headsign: "Pasila" }),
+                departure("d", 9, { arrived: true, notice: "Kiertotie" }),
+            ],
             "sensor.works": [departure("b", 6)],
         });
         if (sensors === "stated") {
             for (const entity of Object.values(state.states)) entity!.attributes.direction = "departures";
         }
-        if (sensors !== "unavailable") {
-            state.states["sensor.kauppatori"]!.attributes.notices = ["Pysäkki siirretty"];
-        }
+        state.states["sensor.kauppatori"]!.attributes.notices = ["Pysäkki siirretty"];
         const element = await card(state, { title: "Lähdöt", ...config }, layout);
         const root = element.shadowRoot!;
-        const shown = sensors !== "unavailable";
         expect(root.querySelector("ha-card")!.classList.contains("held")).toBe(held);
         expect(root.querySelector(".look-title")?.getAttribute("title")).toBe("Lähdöt");
-        expect(root.querySelector(".next .headsign")?.getAttribute("title") ?? null).toBe(shown ? "Koskela" : null);
+        expect(root.querySelector(".next .headsign")?.getAttribute("title")).toBe("Koskela");
         const heading = root.querySelector(".heading")!;
         expect(heading.querySelector(".name")?.getAttribute("title")).toBe(name);
         expect(heading.querySelector(".subtitle")?.getAttribute("title") ?? null).toBe(subtitle);
         const titles = (selector: string) => [...root.querySelectorAll(selector)].map((element) => element.getAttribute("title"));
         const stopNotices = ["Pysäkki siirretty", ...(config.combine ? ["Ratatyöt. Junat korvataan busseilla."] : [])];
-        expect([...root.querySelectorAll(".stop-notice")].map(text)).toEqual(shown ? stopNotices : []);
-        expect(titles(".next .direction")).toEqual(shown ? ["Lähtee laiturilta 2"] : []);
-        expect(titles(".rows .direction")).toEqual(shown ? ["Kiertotie"] : []);
+        expect([...root.querySelectorAll(".stop-notice")].map(text)).toEqual(stopNotices);
+        expect(titles(".next .direction")).toEqual(["Lähtee laiturilta 2"]);
+        expect(titles(".rows .direction")).toEqual(["Kiertotie"]);
         const destinations = titles(".rows .headsign");
-        expect(destinations).toEqual(shown ? [...(config.combine ? ["Koskela"] : []), "Pasila", "Koskela"] : []);
+        expect(destinations).toEqual([...(config.combine ? ["Koskela"] : []), "Pasila", "Koskela"]);
     });
 
     it("carries the stop's name and subtitle as tooltips when the stop is the title", async () => {
@@ -860,8 +908,8 @@ describe("the card's height", () => {
     it("ends on a whole row with no stops to show, by its message", async () => {
         const element = await card(hass({}), { entities: [] }, "grid");
         const haCard = laidOut(element, 0);
-        // The message ends at 100 px: 117 with the padding and border, which takes 2 rows.
-        haCard.lastElementChild!.getBoundingClientRect = () => ({ bottom: 100 }) as DOMRect;
+        // The card is 117 px by its own content, which takes 2 rows.
+        haCard.getBoundingClientRect = () => ({ height: 117 }) as DOMRect;
         fill(element);
         expect(haCard.style.minHeight).toBe("120px");
     });
@@ -906,6 +954,14 @@ describe("the editor", () => {
             type: "custom:departures-card",
             entities: ["sensor.a"],
         });
+        const icon = (extra: object) => {
+            const { icon_mode, icon } = configFromForm({ ...form, ...extra } as never);
+            return [icon_mode, icon];
+        };
+        expect(icon({ icon_mode: "custom" }), "custom and empty is no icon").toEqual(["custom", undefined]);
+        expect(icon({ icon_mode: "custom", icon: "mdi:bus" })).toEqual(["custom", "mdi:bus"]);
+        expect(icon({ icon_mode: "auto", icon: "mdi:bus" })).toEqual([undefined, undefined]);
+        expect(formData({ type: "custom:departures-card", entities: ["sensor.a"], icon: "mdi:bus" }).icon_mode).toBe("custom");
         expect(
             configFromForm({
                 ...form,
@@ -1282,8 +1338,12 @@ describe("the compact and line layouts", () => {
         expect(text(one.shadowRoot!.querySelector(".look-title"))).toBe("Kauppatori");
         expect(text(one.shadowRoot!.querySelector(".head-sub"))).toBe("keskustaan");
         expect(one.shadowRoot!.querySelector(".c-sub")).toBeNull();
-        const down = await card(hass({ "sensor.kauppatori": "unavailable" }), { layout: "compact" });
-        expect(text(down.shadowRoot!.querySelector(".c-row.c-msg"))).toBe(translate("fi", "common.unavailable"));
+        const half = hass({ "sensor.kauppatori": [departure("a", 5)], "sensor.rautatieasema": "unavailable" });
+        const entities = ["sensor.kauppatori", { entity: "sensor.rautatieasema", name: "Asema", subtitle: "itään" }];
+        const row = (await card(half, { layout: "compact", entities })).shadowRoot!.querySelector(".c-row.c-msg")!;
+        expect(text(row.querySelector(".look-message-words"))).toBe(translate("fi", "common.unavailable"));
+        expect(text(row.querySelector(".c-sub")), "named, as the header doesn't").toBe("Asema · itään");
+        expect(row.querySelector(".look-ids")).toBeNull();
     });
 
     it("shows the soonest departure in line, with the other stop's countdown at its end", async () => {
@@ -1379,16 +1439,16 @@ describe("the compact and line layouts", () => {
 
     it("warns of a sensor that can't be shown while the others can, with why as its tooltip", async () => {
         const down = () => hass({ "sensor.kauppatori": [departure("a", 5), departure("b", 15)], "sensor.rautatieasema": "unavailable" });
-        const named = translate("fi", "common.entity_unavailable").replace("{entity}", "sensor.rautatieasema");
+        const why = `${translate("fi", "common.away_one")}\nsensor.rautatieasema`;
         const combined = (await card(down(), { layout: "compact", combine: true, ...twoStops })).shadowRoot!;
-        expect(combined.querySelector(".c-row .c-alert")!.getAttribute("title")).toBe(named);
+        expect(combined.querySelector(".c-row .c-alert")!.getAttribute("title")).toBe(why);
         document.body.innerHTML = "";
         const line = (await card(down(), { layout: "line", ...twoStops })).shadowRoot!;
-        expect(line.querySelector(".look-rest-long .alert")!.getAttribute("title")).toBe(translate("fi", "common.unavailable"));
-        expect(line.querySelector(".look-rest-short .alert")).not.toBeNull();
+        expect(line.querySelector(".look-rest-long > .look-rest-icon")!.getAttribute("title")).toBe(why);
+        expect(line.querySelector(".look-rest-short > .look-rest-icon")).not.toBeNull();
         document.body.innerHTML = "";
         const fine = (await card(state(), { layout: "line", ...twoStops })).shadowRoot!;
-        expect(fine.querySelector(".alert")).toBeNull();
+        expect(fine.querySelector(".look-rest-long > .look-rest-icon")).toBeNull();
     });
 
     it("moves a single stop's subtitle under the destination only when the header row can't fit it", async () => {

@@ -10,12 +10,20 @@ export interface SectionConfig {
     subtitle?: string;
 }
 
+export const ICON_MODES = ["auto", "custom"] as const;
+type IconMode = (typeof ICON_MODES)[number];
+
+export function iconModeOf(config: Pick<DeparturesCardConfig, "icon_mode" | "icon">): IconMode {
+    return config.icon_mode ?? (config.icon ? "custom" : "auto");
+}
+
 export interface DeparturesCardConfig extends LovelaceCardConfig, SizeConfig {
     /** Departures sensors, each a section of its own: an entity id, or one with its heading. */
     entities: Array<string | SectionConfig>;
     /** The card's title. Left empty, the stop's name for one stop or one list, otherwise a word for stops. A space is none. */
     title?: string;
-    /** An icon before the title. */
+    /** `auto` is the soonest departure's mode, `custom` the one in `icon`, or none without one. An `icon` without a mode is `custom`. */
+    icon_mode?: IconMode | null;
     icon?: string;
     /** How many departures each section shows: the next one large and the rest below it. */
     departures?: number;

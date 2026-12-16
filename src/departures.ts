@@ -113,9 +113,19 @@ export function delayMinutes(departure: Departure): number {
     return Math.floor(Date.parse(departure.estimated) / 60_000) - Math.floor(Date.parse(departure.scheduled) / 60_000);
 }
 
+/** The formatters, kept as making one is slow and every departure has a time and a day on every redraw. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(language: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    const key = `${language} ${JSON.stringify(options)}`;
+    const kept = formatters.get(key) ?? new Intl.DateTimeFormat(language, options);
+    formatters.set(key, kept);
+    return kept;
+}
+
 /** The time of day, as the viewer's language writes it: 17.05 in Finnish, 17:05 in English. */
 export function clock(time: string, language: string, timeZone?: string): string {
-    return new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(time));
+    return formatter(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(time));
 }
 
 /**
@@ -124,7 +134,7 @@ export function clock(time: string, language: string, timeZone?: string): string
  * are shown.
  */
 export function dayLabel(time: string, now: number, language: string, timeZone?: string): string {
-    const date = (value: Date | number) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(value);
+    const date = (value: Date | number) => formatter("en-CA", { timeZone }).format(value);
     const day = date(new Date(time));
     const daysAway = (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${date(now)}T00:00:00Z`)) / 86_400_000;
     // A departure gone a moment before midnight is still shown for a minute after it, as yesterday's needs no day.
@@ -132,7 +142,7 @@ export function dayLabel(time: string, now: number, language: string, timeZone?:
         return "";
     }
     const options: Intl.DateTimeFormatOptions = daysAway < 7 ? { weekday: "short" } : { day: "numeric", month: "numeric" };
-    return new Intl.DateTimeFormat(language, { ...options, timeZone }).format(new Date(time));
+    return formatter(language, { ...options, timeZone }).format(new Date(time));
 }
 
 const HEX_COLOR = /^#([0-9a-f]{6})$/i;

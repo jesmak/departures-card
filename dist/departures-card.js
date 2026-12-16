@@ -793,18 +793,25 @@ function delayMinutes(departure) {
   }
   return Math.floor(Date.parse(departure.estimated) / 6e4) - Math.floor(Date.parse(departure.scheduled) / 6e4);
 }
+var formatters = /* @__PURE__ */ new Map();
+function formatter(language, options) {
+  const key = `${language} ${JSON.stringify(options)}`;
+  const kept = formatters.get(key) ?? new Intl.DateTimeFormat(language, options);
+  formatters.set(key, kept);
+  return kept;
+}
 function clock(time, language, timeZone) {
-  return new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(time));
+  return formatter(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(time));
 }
 function dayLabel(time, now, language, timeZone) {
-  const date = (value) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(value);
+  const date = (value) => formatter("en-CA", { timeZone }).format(value);
   const day = date(new Date(time));
   const daysAway = (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${date(now)}T00:00:00Z`)) / 864e5;
   if (daysAway <= 0) {
     return "";
   }
   const options = daysAway < 7 ? { weekday: "short" } : { day: "numeric", month: "numeric" };
-  return new Intl.DateTimeFormat(language, { ...options, timeZone }).format(new Date(time));
+  return formatter(language, { ...options, timeZone }).format(new Date(time));
 }
 var HEX_COLOR = /^#([0-9a-f]{6})$/i;
 function badgeColors(departure) {
@@ -824,10 +831,10 @@ function isLight(hex) {
 }
 
 // src/editor-parts.ts
-function helperOf(text, name) {
+function helperOf(text, name, title = "") {
   const key = `editor.${name}_helper`;
   const helper = text(key);
-  return helper === key ? void 0 : helper;
+  return helper === key ? void 0 : helper.replace("{title}", () => title);
 }
 function dropdown(name, values, text) {
   return {
@@ -857,6 +864,7 @@ var en_default = {
     invalid_configuration: "Invalid configuration. Add at least one departures sensor.",
     invalid_title: "Invalid title. It must be text.",
     invalid_icon: "Invalid icon. It must be text, such as mdi:bus.",
+    invalid_icon_mode: "Invalid icon_mode. It must be auto or custom.",
     invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
     invalid_layout: "Invalid layout. It must be full, compact or line.",
@@ -865,10 +873,14 @@ var en_default = {
     invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
     invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
     stops: "Stops",
-    no_entities: "No stops yet. Add a departures sensor in the card's settings.",
-    no_entity: "Entity {entity} not found",
-    not_departures: "{entity} is not a departures sensor",
-    unavailable: "Departures are not available right now",
+    no_entities: "Add the stops in the card's settings",
+    missing: "{n} departures sensors not found",
+    missing_one: "Departures sensor not found",
+    wrong: "{n} selected sensors are not departures sensors",
+    wrong_one: "The selected sensor is not a departures sensor",
+    unavailable: "The departures are not available right now",
+    away: "The data of {n} sensors is not available right now",
+    away_one: "The data of one sensor is not available right now",
     no_departures: "No upcoming departures",
     now: "Now",
     min: "min",
@@ -892,8 +904,7 @@ var en_default = {
     on_time: "On time",
     close: "Close",
     notices: "Notices",
-    then: "then",
-    entity_unavailable: "{entity} isn't available right now"
+    then: "then"
   },
   editor: {
     layout: "Layout",
@@ -902,8 +913,12 @@ var en_default = {
     layout_compact: "Compact",
     layout_line: "Line",
     title: "Title",
-    icon: "Icon",
-    title_helper: "Left empty, the title shown is the stop's name when the card has only one sensor, or Stops when it has more. If a space is set as its content, the title is hidden.",
+    title_helper: "Left empty, the title shown is the stop's name when the card has only one sensor, or {title} when it has more. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
+    icon_mode: "Icon",
+    icon_mode_auto: "Automatic",
+    icon_mode_custom: "Custom",
+    icon: "Custom icon",
+    icon_helper: "Left empty, no icon is shown",
     entities: "Stops",
     entities_helper: "Departures sensors, each shown as a section of its own, or all as one list. Both sides of a street fit in one card.",
     entity: "Departures sensor",
@@ -936,6 +951,7 @@ var fi_default = {
     invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi pys\xE4kkianturi.",
     invalid_title: "Virheellinen otsikko (title). Sen on oltava teksti\xE4.",
     invalid_icon: "Virheellinen kuvake (icon). Sen on oltava teksti\xE4, esimerkiksi mdi:bus.",
+    invalid_icon_mode: "Virheellinen kuvakkeen valinta (icon_mode). Sen on oltava auto tai custom.",
     invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. README kertoo lis\xE4\xE4 p\xE4ivitt\xE4misest\xE4.",
     invalid_layout: "Virheellinen asettelu (layout). Sen on oltava full, compact tai line.",
@@ -944,10 +960,14 @@ var fi_default = {
     invalid_rows: "Virheellinen rivim\xE4\xE4r\xE4 (rows). Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
     invalid_height: "Virheellinen korkeus (height). Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
     stops: "Pys\xE4kit",
-    no_entities: "Ei viel\xE4 pys\xE4kkej\xE4. Lis\xE4\xE4 pys\xE4kkianturi kortin asetuksista.",
-    no_entity: "Entiteetti\xE4 {entity} ei l\xF6ydy",
-    not_departures: "{entity} ei ole pys\xE4kkianturi",
+    no_entities: "Lis\xE4\xE4 pys\xE4kit kortin asetuksista",
+    missing: "{n} pys\xE4kkianturia ei l\xF6ydy",
+    missing_one: "Pys\xE4kkianturia ei l\xF6ydy",
+    wrong: "{n} valituista antureista ei ole pys\xE4kkiantureita",
+    wrong_one: "Valittu anturi ei ole pys\xE4kkianturi",
     unavailable: "L\xE4ht\xF6tiedot eiv\xE4t ole juuri nyt saatavilla",
+    away: "{n} anturin tiedot eiv\xE4t ole juuri nyt saatavilla",
+    away_one: "Yhden anturin tiedot eiv\xE4t ole juuri nyt saatavilla",
     no_departures: "Ei tulevia l\xE4ht\xF6j\xE4",
     now: "Nyt",
     min: "min",
@@ -971,8 +991,7 @@ var fi_default = {
     on_time: "Aikataulussa",
     close: "Sulje",
     notices: "Tiedotteet",
-    then: "sitten",
-    entity_unavailable: "{entity} ei ole juuri nyt saatavilla"
+    then: "sitten"
   },
   editor: {
     layout: "Asettelu",
@@ -981,8 +1000,12 @@ var fi_default = {
     layout_compact: "Tiivis",
     layout_line: "Rivi",
     title: "Otsikko",
-    icon: "Kuvake",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n pys\xE4kin nimi, kun kortilla on vain yksi anturi, tai Pys\xE4kit, kun antureita on enemm\xE4n. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n pys\xE4kin nimi, kun kortilla on vain yksi anturi, tai {title}, kun antureita on enemm\xE4n. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
+    icon_mode: "Kuvake",
+    icon_mode_auto: "Automaattinen",
+    icon_mode_custom: "Oma",
+    icon: "Oma kuvake",
+    icon_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvaketta ei n\xE4ytet\xE4",
     entities: "Pys\xE4kit",
     entities_helper: "Pys\xE4kkianturit, kukin omana osionaan tai kaikki yhten\xE4 listana. Kadun molemmat puolet mahtuvat samaan korttiin.",
     entity: "Pys\xE4kkianturi",
@@ -1042,6 +1065,10 @@ function browserLanguage() {
 }
 
 // src/types.ts
+var ICON_MODES = ["auto", "custom"];
+function iconModeOf(config) {
+  return config.icon_mode ?? (config.icon ? "custom" : "auto");
+}
 var LAYOUTS = ["full", "compact", "line"];
 var DESTINATIONS = ["same_line", "own_line"];
 var NOTICE_MODES = ["shown", "button", "hidden"];
@@ -1049,6 +1076,7 @@ var NOTICE_MODES = ["shown", "button", "hidden"];
 // src/editor.ts
 var DEFAULTS = {
   layout: "full",
+  icon_mode: ICON_MODES[0],
   departures: DEFAULT_DEPARTURES,
   show_cancelled: true,
   notices: "shown",
@@ -1056,11 +1084,12 @@ var DEFAULTS = {
   combine: false
 };
 var FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
-function stopsSchema(hass, text, layout) {
+function stopsSchema(hass, text, layout, customIcon) {
   return [
     layoutField(LAYOUTS, text),
     ...layout === "line" ? [] : [{ name: "title", selector: { text: {} } }],
-    { name: "icon", selector: { icon: {} } },
+    dropdown("icon_mode", ICON_MODES, text),
+    ...customIcon ? [{ name: "icon", selector: { icon: {} } }] : [],
     {
       name: "entities",
       required: true,
@@ -1096,7 +1125,7 @@ function optionsSchema(text, layout) {
 function formData(config) {
   const set = Object.fromEntries(Object.entries(config).filter(([, value]) => value != null));
   const entities = typeof config.entities === "string" ? [config.entities] : config.entities;
-  return { ...DEFAULTS, ...set, entities: sectionsOf(entities) };
+  return { ...DEFAULTS, ...set, icon_mode: iconModeOf(config), entities: sectionsOf(entities) };
 }
 function compactSections(sections) {
   return sectionsOf(sections).map((section) => {
@@ -1113,6 +1142,9 @@ function compactSections(sections) {
 function configFromForm(value) {
   const config = { ...value };
   config.entities = compactSections(config.entities ?? []);
+  if (config.icon_mode === ICON_MODES[0]) {
+    delete config.icon;
+  }
   for (const key of ["title", "icon"]) {
     if (!config[key]) {
       delete config[key];
@@ -1142,9 +1174,9 @@ var DeparturesCardEditor = class extends i4 {
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${stopsSchema(this.hass, (key) => this.text(key), data.layout)}
+                .schema=${stopsSchema(this.hass, (key) => this.text(key), data.layout, data.icon_mode === "custom")}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => ["title", "layout"].includes(entry.name) ? this.helper(entry.name) : void 0}
+                .computeHelper=${(entry) => ["title", "icon", "layout"].includes(entry.name) ? this.helper(entry.name) : void 0}
                 @value-changed=${this.valueChanged}
             ></ha-form>
             <p class="editor-helper">${this.text("editor.entities_helper")}</p>
@@ -1169,7 +1201,7 @@ var DeparturesCardEditor = class extends i4 {
     return translate(this.language(), key);
   }
   helper(name) {
-    return helperOf((key) => this.text(key), name);
+    return helperOf((key) => this.text(key), name, this.text("common.stops"));
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
@@ -1251,10 +1283,10 @@ function markFade(part) {
 }
 var onScroll = (event) => markFade(event.currentTarget);
 var ScrollFade = class {
-  constructor(host, parts, indicator) {
+  constructor(host, parts, hidesBar = () => false) {
     this.host = host;
     this.parts = parts;
-    this.indicator = indicator;
+    this.hidesBar = hidesBar;
     /** Each followed part with the children whose size it watches. */
     this.followed = /* @__PURE__ */ new Map();
     this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
@@ -1283,8 +1315,8 @@ var ScrollFade = class {
     }
   }
   follow() {
-    const indicator = this.indicator();
-    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
+    const hidesBar = this.hidesBar();
+    const now = new Set(this.parts());
     for (const part of [...this.followed.keys()]) {
       if (!now.has(part)) {
         this.forget(part);
@@ -1296,7 +1328,7 @@ var ScrollFade = class {
         this.resized?.observe(part);
       }
       part.classList.add("fades");
-      part.classList.toggle("scroll-hidden", indicator === "fade");
+      part.classList.toggle("scroll-hidden", hidesBar);
       const before = this.followed.get(part) ?? [];
       const children = [...part.children];
       before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
@@ -1508,20 +1540,25 @@ var layoutStyles = /* @__PURE__ */ (() => i`
     }
 
     .c-msg {
+        --mdc-icon-size: 20px;
         cursor: default;
-        font-size: 13px;
         color: var(--secondary-text-color);
     }
 
-    /* A sensor that can't be shown while others can, in the warning colour. */
-    .alert {
+    /* In the column of the other rows' badges. */
+    .c-msg > ha-icon {
         flex: none;
-        color: var(--warning-color, #ffa600);
+        display: flex;
+        justify-content: center;
+        min-width: var(--badge-width, 0);
     }
 
+    /* A sensor that can't be shown while others can. */
     .c-alert {
         --mdc-icon-size: 20px;
+        flex: none;
         align-self: center;
+        color: var(--secondary-text-color);
     }
 
     /* line: one row of a sections view, as package-tracker-card's. */
@@ -1567,10 +1604,6 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         line-height: 24px;
         font-weight: var(--ha-font-weight-bold, 700);
         white-space: nowrap;
-    }
-
-    .alert.look-rest-icon {
-        flex: none;
     }
 `)();
 
@@ -1636,8 +1669,9 @@ var lookScroll = /* @__PURE__ */ (() => i`
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: auto;
-        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
-        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        --look-before-bar: max(4px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
+        padding-inline-end: var(--look-before-bar);
     }
 
     .look-scroll::-webkit-scrollbar {
@@ -1680,9 +1714,11 @@ var lookLine = /* @__PURE__ */ (() => i`
     }
 
     /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
-       card's inside and its content sits below the middle. */
+       card's inside and its content sits below the middle. A panel view and some themes set the border's width to a 0
+       without a unit, which makes the sum invalid, so the least height fills the card where a line has no disc. */
     .look-line.look-line-inset {
         height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+        min-height: min(56px, 100%);
     }
 
     .look-line-main {
@@ -1815,6 +1851,208 @@ function measureLine(root, drawn) {
   const rest = empty(long) || !cut(long) ? "words" : !empty(short) && !cut(short) ? "icons" : "none";
   return { rest, label };
 }
+var PROBLEM_ICONS = {
+  /** Nothing has been chosen in the card's settings yet. */
+  setup: "mdi:cog-outline",
+  /** What is chosen doesn't exist, or the card can't draw it. */
+  missing: "mdi:help-circle-outline",
+  /** It exists, but has no data right now. */
+  unavailable: "mdi:cloud-off-outline"
+};
+var IDS_GAP_PX = 6;
+var IDS_EDGE_PX = 8;
+var lookMessage = /* @__PURE__ */ (() => i`
+    .look-message {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+
+    .look-message > ha-icon {
+        flex: none;
+        display: flex;
+    }
+
+    .look-message-text {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .look-header + .look-message:not(.look-middle) {
+        margin-top: 8px;
+    }
+
+    .look-message.look-middle {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .look-message.look-middle:not(.look-beside) {
+        flex-direction: column;
+        gap: 6px;
+        --mdc-icon-size: 24px;
+    }
+
+    .look-plot > .look-message.look-middle {
+        position: absolute;
+        inset: 0;
+        padding: 0 12px;
+    }
+
+    /* Beside its icon the text has one line, and the button after it stays whole. */
+    .look-message.look-beside .look-message-text {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .look-message.look-beside .look-message-words {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* A 24 px target that leaves the line 18 px high. */
+    .look-ids-button {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        margin: -3px 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        vertical-align: middle;
+        line-height: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-ids-button ha-icon {
+        display: flex;
+    }
+
+    .look-ids-button.look-pinned {
+        background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+    }
+
+    .look-ids-button:focus-visible {
+        outline: 2px solid var(--primary-color);
+    }
+
+    @media (hover: hover) {
+        .look-ids-button:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+        }
+    }
+
+    /* The tooltip's box, in the top layer, where no card clips it. */
+    .look-ids {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        text-align: start;
+        overflow-wrap: anywhere;
+        user-select: text;
+    }
+`)();
+var shownIds;
+function hideIds() {
+  shownIds?.togglePopover(false);
+}
+function showIds(button) {
+  const popup = button.nextElementSibling;
+  popup.togglePopover(true);
+  const at = button.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = popup;
+  const left = Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - IDS_EDGE_PX);
+  const above = at.top - IDS_GAP_PX - height;
+  popup.style.left = `${Math.max(left, IDS_EDGE_PX)}px`;
+  popup.style.top = `${above >= IDS_EDGE_PX ? above : at.bottom + IDS_GAP_PX}px`;
+  shownIds = popup;
+  window.addEventListener("scroll", hideIds, true);
+}
+function enterIds(event) {
+  const button = event.currentTarget;
+  button.popoverTargetElement = button.nextElementSibling;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) showIds(button);
+}
+function leaveIds(event) {
+  const button = event.currentTarget;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) {
+    button.nextElementSibling.togglePopover(false);
+  }
+}
+function pinIds(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.classList.toggle("look-pinned")) showIds(button);
+  else button.nextElementSibling.togglePopover(false);
+}
+function closingIds(event) {
+  if (event.newState !== "closed") return;
+  const popup = event.currentTarget;
+  popup.previousElementSibling?.classList.remove("look-pinned");
+  if (shownIds === popup) {
+    shownIds = void 0;
+    window.removeEventListener("scroll", hideIds, true);
+  }
+}
+function idsInfo(ids) {
+  return b2`<button
+            class="look-ids-button"
+            type="button"
+            aria-label=${ids.join(", ")}
+            @pointerenter=${enterIds}
+            @pointerleave=${leaveIds}
+            @click=${pinIds}
+        >
+            <ha-icon icon="mdi:information-outline"></ha-icon>
+        </button>
+        <div class="look-ids" popover="auto" @beforetoggle=${closingIds} @click=${(event) => event.stopPropagation()}>
+            ${ids.map((id) => b2`<div>${id}</div>`)}
+        </div>`;
+}
+function message(classes, icon, text, ids) {
+  return b2`<div class="look-message ${classes}">
+        <ha-icon icon=${icon}></ha-icon>
+        <div class="look-message-text">
+            <span class="look-message-words" title=${classes.includes("look-beside") ? text : A}>${text}</span>
+            ${ids.length ? idsInfo(ids) : A}
+        </div>
+    </div>`;
+}
+function problem(kind, text, { ids = [], beside = false } = {}) {
+  return message(beside ? "look-middle look-beside" : "look-middle", PROBLEM_ICONS[kind], text, ids);
+}
+function nothingToShow(icon, text, { middle = false, beside = false } = {}) {
+  return message(`${middle ? "look-middle" : ""} ${middle && beside ? "look-beside" : ""}`.trim(), icon, text, []);
+}
 
 // src/departures-card.ts
 var MIN_ROWS = 2;
@@ -1833,6 +2071,13 @@ var DIRECTION_ICONS = {
   train: DOORS
 };
 var OWN_REMOVED_OPTIONS = ["full_texts", "show_notices"];
+var NOTHING_ICON = "mdi:timetable";
+var REASONS = ["missing", "wrong", "unavailable"];
+var REASON_ICONS = {
+  missing: "mdi:help-circle-outline",
+  wrong: "mdi:help-circle-outline",
+  unavailable: "mdi:cloud-off-outline"
+};
 console.info(
   `%c  DEPARTURES-CARD 
 %c  ${CARD_VERSION}    `,
@@ -1880,7 +2125,7 @@ var DeparturesCard = class extends i4 {
     new ScrollFade(
       this,
       () => this.renderRoot.querySelectorAll(".look-scroll"),
-      () => this.config?.hide_scrollbar === true ? "fade" : "both"
+      () => this.config?.hide_scrollbar === true
     );
   }
   static getConfigElement() {
@@ -1900,6 +2145,9 @@ var DeparturesCard = class extends i4 {
     }
     if (config.icon != null && typeof config.icon !== "string") {
       throw new Error(translate(browserLanguage(), "common.invalid_icon"));
+    }
+    if (config.icon_mode != null && !ICON_MODES.includes(config.icon_mode)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_icon_mode"));
     }
     if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
       throw new Error(translate(browserLanguage(), "common.invalid_departures"));
@@ -2038,13 +2286,13 @@ var DeparturesCard = class extends i4 {
       card.style.minHeight = "";
       return;
     }
-    const box = card.getBoundingClientRect();
-    const style = getComputedStyle(card);
     if (!stops) {
-      const end = card.lastElementChild?.getBoundingClientRect().bottom ?? box.top;
-      card.style.minHeight = `${filledHeights(end - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX2, 0, 0).card}px`;
+      card.style.minHeight = "";
+      card.style.minHeight = `${wholeRows(card.getBoundingClientRect().height - SLACK_PX2)}px`;
       return;
     }
+    const box = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
     const listBox = stops.getBoundingClientRect();
     const tall = stops.scrollHeight > stops.clientHeight ? stops.scrollHeight : listBox.height;
     const rest = listBox.top - box.top + px(style.paddingBottom) + px(style.borderBottomWidth) - SLACK_PX2;
@@ -2110,7 +2358,7 @@ var DeparturesCard = class extends i4 {
   }
   /**
    * The title the card shows: its own, nothing for one of spaces, and when left empty the stop's name for one stop or
-   * one list, which then has no heading of its own, or a word for stops.
+   * one list, which then has no heading of its own, or a word for stops, as for one whose sensor isn't there to name it.
    */
   titleOf(stops) {
     const title = this.config?.title;
@@ -2120,7 +2368,7 @@ var DeparturesCard = class extends i4 {
     if (title === "") {
       return {};
     }
-    return stops.length === 1 ? { stop: stops[0] } : { title: this.text("common.stops") };
+    return stops.length === 1 && stops[0].name ? { stop: stops[0] } : { title: this.text("common.stops") };
   }
   render() {
     if (!this.hass || !this.config) {
@@ -2131,30 +2379,29 @@ var DeparturesCard = class extends i4 {
     this.noticeSets.clear();
     const stops = sections.length === 0 ? [] : this.combines ? [this.combined(sections)] : sections.map((section) => this.section(section));
     const { title, stop } = this.titleOf(stops);
-    const header = !stop && (title || this.config.icon) ? title ?? "" : void 0;
     const layout = this.layoutOf();
+    const trouble = this.wholeTrouble(stops, layout === "line");
     if (layout === "line") {
-      return b2`${this.renderLine(stops)}${this.details()}`;
+      return b2`${trouble ? b2`<ha-card class="line look-line">${trouble}</ha-card>` : this.renderLine(stops)}${this.details()}`;
     }
+    const icon = this.headerIcon(this.soonestOf(stops));
+    const header = !stop && (title || icon !== A) ? title ?? "" : void 0;
     const headerRow = stop ? b2`<div class="look-header">
-                  ${this.headerIcon()}
+                  ${icon}
                   <div class="head-text">
                       <span class="look-title" title=${stop.name}>${stop.name}</span>
-                      ${stop.subtitle && (layout === "full" || !this.subBelow) ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
+                      ${!trouble && stop.subtitle && (layout === "full" || !this.subBelow) ? b2`<span class="head-sub" title=${stop.subtitle}>${stop.subtitle}</span>` : A}
                   </div>
                   ${layout === "full" ? this.noticeButton(stop) : A}
-              </div>` : header !== void 0 ? b2`<div class="look-header">${this.headerIcon()}<span class="look-title" title=${header}>${header}</span></div>` : A;
+              </div>` : header !== void 0 ? b2`<div class="look-header">${icon}<span class="look-title" title=${header}>${header}</span></div>` : A;
+    const titled = headerRow !== A;
     if (layout === "compact") {
-      const titled = headerRow !== A;
       return b2`
                 <ha-card
                     class="compact ${this.narrow ? "narrow" : ""} ${titled ? "titled" : ""}"
                     style="height:${rowsPx(this.compactRowsOf())}px"
                 >
-                    ${headerRow}
-                    <div class="c-stops">
-                        ${stops.length ? stops.map((each) => this.compactRow(each, each === stop)) : b2`<div class="c-row c-msg">${this.text("common.no_entities")}</div>`}
-                    </div>
+                    ${headerRow} ${trouble ?? b2`<div class="c-stops">${stops.map((each) => this.compactRow(each, each === stop))}</div>`}
                 </ha-card>
                 ${this.details()}
             `;
@@ -2164,22 +2411,43 @@ var DeparturesCard = class extends i4 {
       this.config.destination === "own_line" && "two-lines",
       this.narrow && "narrow",
       this.panels && "panels",
-      (header !== void 0 || stop) && "titled",
+      titled && "titled",
       stop && "stop-title"
     ].filter(Boolean).join(" ");
     return b2`
             <ha-card class=${classes} style=${heightStyle(this.config, this.layout)}>
                 ${headerRow}
-                ${sections.length === 0 ? b2`<div class="message">${this.text("common.no_entities")}</div>` : b2`<div class="stops ${this.panels ? "look-scroll" : ""}">
-                              ${stops.map(
+                ${trouble ?? b2`<div class="stops ${this.panels ? "look-scroll" : ""}">
+                        ${stops.map(
       (each) => b2`<section class=${this.panels ? "panel" : ""}>
-                                          ${each === stop ? A : this.heading(each)} ${each.body()}
-                                      </section>`
+                                    ${each === stop || !each.name ? A : this.heading(each)} ${each.body()}
+                                </section>`
     )}
-                          </div>`}
+                    </div>`}
             </ha-card>
             ${this.details()}
         `;
+  }
+  /**
+   * What keeps the whole card from showing anything: no stops yet, or none that can be shown. Stops that can't be shown
+   * for different reasons are told of by the reason that takes a change in the card's settings.
+   */
+  wholeTrouble(stops, beside) {
+    if (stops.length === 0) {
+      return problem("setup", this.text("common.no_entities"), { beside });
+    }
+    if (!stops.every((stop) => stop.broken)) {
+      return void 0;
+    }
+    const [{ reason, ids }] = this.byReason(stops.flatMap((stop) => stop.troubles));
+    return reason === "unavailable" ? problem("unavailable", this.text("common.unavailable"), { beside }) : problem("missing", this.troubleText({ reason, ids }), { ids, beside });
+  }
+  /** The troubles with one for each reason, each sensor once. */
+  byReason(troubles) {
+    return REASONS.map((reason) => ({
+      reason,
+      ids: [...new Set(troubles.filter((trouble) => trouble.reason === reason).flatMap((trouble) => trouble.ids))]
+    })).filter(({ ids }) => ids.length > 0);
   }
   section(section) {
     const entity = this.hass?.states[section.entity];
@@ -2196,9 +2464,15 @@ var DeparturesCard = class extends i4 {
       departures: [],
       attributionFor: () => void 0
     };
-    const problem = this.problemText(section.entity, false);
-    if (problem || !entity) {
-      return { ...stop, problems: problem ? [problem] : [], body: () => problem ? this.message(problem) : b2`` };
+    const reason = this.reasonFor(entity);
+    if (reason || !entity) {
+      const trouble = { reason: reason ?? "missing", ids: [section.entity] };
+      return {
+        ...stop,
+        troubles: [trouble],
+        broken: true,
+        body: () => this.troubleLine(trouble, this.stopTrouble(trouble), this.stopIds(stop.name, trouble))
+      };
     }
     const attribution = this.attributionOf(entity);
     const notices = this.noticesOf([entity]);
@@ -2209,7 +2483,8 @@ var DeparturesCard = class extends i4 {
       attribution,
       departures,
       attributionFor: () => attribution,
-      problems: [],
+      troubles: [],
+      broken: false,
       body: () => this.list([entity], notices, departures, () => attribution, arrivals)
     };
   }
@@ -2219,28 +2494,47 @@ var DeparturesCard = class extends i4 {
   }
   /**
    * Every sensor as one list by time, each once however often it is listed. It is named by the stops it shows once
-   * each, and their direction when they all state the same one; the sections' own subtitles belong to sections. A sensor
-   * that can't be shown has a line of its own saying which and why. Rows say which way they go only when both
-   * directions are in the list.
+   * each, and their direction when they all state the same one; the sections' own subtitles belong to sections. Sensors
+   * that can't be shown are counted on a line over the list, one for each reason. Rows say which way they go only when
+   * both directions are in the list.
    */
   combined(sections) {
     const unique = sections.filter((section, index) => sections.findIndex((other) => other.entity === section.entity) === index);
-    const problems = unique.map((section) => this.problemText(section.entity, true)).filter((problem) => problem !== void 0);
-    const shown = unique.flatMap((section) => {
+    const shown = [];
+    const found = [];
+    for (const section of unique) {
       const entity = this.hass?.states[section.entity];
-      return entity && !this.problemText(section.entity, true) ? [{ section, entity }] : [];
-    });
+      const reason = this.reasonFor(entity);
+      if (entity && !reason) {
+        shown.push({ section, entity });
+      } else {
+        found.push({ reason: reason ?? "missing", ids: [section.entity] });
+      }
+    }
+    const troubles = this.byReason(found);
     const entities = shown.map(({ entity }) => entity);
     const directions = new Set(entities.map((entity) => statedDirection(entity)));
     const [direction] = directions;
     const subtitle = directions.size === 1 && direction ? this.text(`common.${direction}`) : "";
-    const names = [...new Set((shown.length ? shown.map(({ section }) => section) : unique).map((section) => this.stopName(section)))];
+    const names = [
+      ...new Set(
+        (shown.length ? shown.map(({ section }) => section) : unique).map((section) => this.stopName(section)).filter(Boolean)
+      )
+    ];
     const first = (shown[0]?.section ?? unique[0]).entity;
     const arrivals = directions.size === 1 && direction === "arrivals";
-    const stop = { name: names.join(", "), subtitle, entity: first, notices: [], keyEntity: first, arrivals, problems };
-    const messages = () => problems.map((problem) => this.message(problem));
+    const stop = {
+      name: names.join(", "),
+      subtitle,
+      entity: first,
+      notices: [],
+      keyEntity: first,
+      arrivals,
+      troubles,
+      broken: !shown.length
+    };
     if (!shown.length) {
-      return { ...stop, departures: [], attributionFor: () => void 0, body: messages };
+      return { ...stop, departures: [], attributionFor: () => void 0, body: () => [] };
     }
     const attributions = /* @__PURE__ */ new Map();
     const departures = shown.flatMap(({ section, entity }) => {
@@ -2258,7 +2552,7 @@ var DeparturesCard = class extends i4 {
       departures,
       attributionFor: (departure) => attributions.get(departure.key),
       body: () => [
-        ...messages(),
+        ...troubles.map((trouble) => this.troubleLine(trouble, this.troubleText(trouble))),
         this.list(entities, notices, departures, (departure) => attributions.get(departure.key), arrivals, both)
       ]
     };
@@ -2267,13 +2561,23 @@ var DeparturesCard = class extends i4 {
     const attribution = entity.attributes.attribution;
     return typeof attribution === "string" && attribution.trim() ? attribution : void 0;
   }
-  /** A stop's name: the section's own, the sensor's, or its entity id when it has neither. */
+  /** A stop's name: the section's own, the stop's, the sensor's, or none when there is no sensor to name it. */
   stopName(section) {
-    return section.name || this.hass?.states[section.entity]?.attributes?.stop_name || section.entity;
+    const state = this.hass?.states[section.entity];
+    return section.name || state?.attributes.stop_name || state && this.hass?.formatEntityName?.(state, [{ type: "device" }, { type: "entity" }]) || state?.attributes.friendly_name || "";
   }
-  /** The icon before the title, in the header row whenever there is one, and alone in it when the card has no title. */
-  headerIcon() {
-    const icon = this.config?.icon;
+  /** The departure that leaves first of all the stops, whose mode is the automatic icon. */
+  soonestOf(stops) {
+    const nexts = stops.map((stop) => visibleDepartures(stop.departures, Date.now(), 1, true).next);
+    return nexts[soonest(nexts)];
+  }
+  /**
+   * The icon before the title, in the header row whenever there is one, and alone in it when the card has no title. The
+   * line has the same. Its picture is the next departure's mode unless the user has chosen one, or none.
+   */
+  headerIcon(next) {
+    const config = this.config;
+    const icon = config && iconModeOf(config) === "custom" ? config.icon : (next && MODE_ICONS[next.mode]) ?? MODE_ICONS.other;
     return icon ? b2`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : A;
   }
   /** A stop's heading, which names it and opens nothing: the first line of its panel, or under the card's own title. */
@@ -2308,25 +2612,32 @@ var DeparturesCard = class extends i4 {
             <ha-icon icon="mdi:alert-outline"></ha-icon>${stop.notices.length > 1 ? b2`<span>${stop.notices.length}</span>` : A}
         </button>`;
   }
-  /**
-   * What is wrong with a sensor the card can't show, or nothing when it can. In one list the title doesn't name every
-   * sensor, so an unavailable one is named in its message, as a missing one always is.
-   */
-  problemText(entityId, named) {
-    const entity = this.hass?.states[entityId];
+  /** Why a sensor can't be shown, or nothing when it can. */
+  reasonFor(entity) {
     if (!entity) {
-      return this.text("common.no_entity", { entity: entityId });
+      return "missing";
     }
-    if (entity.state === "unavailable") {
-      return named ? this.text("common.entity_unavailable", { entity: entityId }) : this.text("common.unavailable");
-    }
-    if (!isDeparturesSensor(entity)) {
-      return this.text("common.not_departures", { entity: entityId });
-    }
-    return void 0;
+    return entity.state === "unavailable" ? "unavailable" : isDeparturesSensor(entity) ? void 0 : "wrong";
   }
-  message(text) {
-    return b2`<div class="message">${text}</div>`;
+  /** What is wrong with sensors, which are counted as the title doesn't name them. Their IDs are behind its info button. */
+  troubleText({ reason, ids }) {
+    return ids.length === 1 ? this.text(`common.${reason === "unavailable" ? "away" : reason}_one`) : this.text(`common.${reason === "unavailable" ? "away" : reason}`, { n: String(ids.length) });
+  }
+  /** The same for a stop that is already named, whose departures are then what isn't available. */
+  stopTrouble(trouble) {
+    return trouble.reason === "unavailable" ? this.text("common.unavailable") : this.troubleText(trouble);
+  }
+  /** The IDs told of for one stop: none when it has its name and only lacks its data, as there is nothing to look up. */
+  stopIds(name, { reason, ids }) {
+    return name && reason === "unavailable" ? [] : ids;
+  }
+  troubleLine({ reason, ids }, text, shownIds2 = ids) {
+    return b2`<div class="look-message">
+            <ha-icon icon=${REASON_ICONS[reason]}></ha-icon>
+            <div class="look-message-text">
+                <span class="look-message-words">${text}</span> ${shownIds2.length ? idsInfo(shownIds2) : A}
+            </div>
+        </div>`;
   }
   /**
    * A stop's notices, its next departure large and the rest as rows. `mixed` is a list of both directions, where every
@@ -2358,7 +2669,7 @@ var DeparturesCard = class extends i4 {
       (departure) => this.row(departure, keyOf(departure), mixed)
     )}
                           </div>` : A}
-            ${!next && !rest.length ? b2`<div class="message">${this.text(arrivals ? "common.no_arrivals" : "common.no_departures")}</div>` : A}
+            ${!next && !rest.length ? nothingToShow(NOTHING_ICON, this.text(arrivals ? "common.no_arrivals" : "common.no_departures")) : A}
         `;
   }
   /**
@@ -2556,7 +2867,7 @@ var DeparturesCard = class extends i4 {
       return compactRows(1, true);
     }
     const title = config.title;
-    const titled = !(typeof title === "string" && !title.trim()) || !!config.icon;
+    const titled = !(typeof title === "string" && !title.trim()) || iconModeOf(config) === "auto" || !!config.icon;
     return compactRows(this.combines ? 1 : sectionsOf(config.entities).length, titled);
   }
   /** A stop's next departure and the one after it, the next kept for its popup. */
@@ -2572,9 +2883,27 @@ var DeparturesCard = class extends i4 {
     );
     return { next, then, key };
   }
-  /** What a stop says without a departure to show: why the sensor can't be shown, or that nothing is coming. */
-  emptyText(stop) {
-    return stop.problems[0] ?? this.text(stop.arrivals ? "common.no_arrivals" : "common.no_departures");
+  /**
+   * A compact row with no departure: why the stop can't be shown, or that nothing is coming, with the stop's name under
+   * it where the header doesn't have it.
+   */
+  emptyRow(stop, sub) {
+    const [trouble] = stop.broken ? stop.troubles : [];
+    const ids = trouble ? this.stopIds(stop.name, trouble) : [];
+    const text = trouble ? this.stopTrouble(trouble) : this.text(stop.arrivals ? "common.no_arrivals" : "common.no_departures");
+    return b2`<div class="c-row c-msg">
+            <ha-icon icon=${trouble ? REASON_ICONS[trouble.reason] : NOTHING_ICON}></ha-icon>
+            <div class="c-what">
+                <div class="look-message look-beside">
+                    <div class="look-message-text">
+                        <span class="look-message-words" title=${text}>${text}</span>
+                        ${ids.length ? idsInfo(ids) : A}
+                    </div>
+                </div>
+                ${sub ? b2`<span class="c-sub" title=${sub}>${sub}</span>` : A}
+            </div>
+            ${stop.broken ? A : this.alert(stop.troubles)}
+        </div>`;
   }
   /**
    * A compact row: the next departure's badge, its destination with the stop's name and subtitle under it, and its
@@ -2582,17 +2911,17 @@ var DeparturesCard = class extends i4 {
    */
   compactRow(stop, named) {
     const { next, then, key } = this.picked(stop);
-    if (!next || !key) {
-      return b2`<div class="c-row c-msg">${this.emptyText(stop)}</div>`;
-    }
     const sub = named ? this.subBelow ? stop.subtitle : "" : [stop.name, stop.subtitle].filter(Boolean).join(" \xB7 ");
+    if (!next || !key) {
+      return this.emptyRow(stop, sub);
+    }
     return b2`<button class="c-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
             ${this.badge(next, "large")}
             <span class="c-what">
                 <span class="c-dest" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
                 ${sub ? b2`<span class="c-sub" title=${sub}>${sub}</span>` : A}
             </span>
-            ${this.alert(stop.problems, "c-alert")}
+            ${this.alert(stop.troubles)}
             <span class="c-when">
                 <span class="c-count">${this.countdown(next)}</span>
                 <span class="c-then">${then ? b2`${this.text("common.then")} ${this.when(then.estimated)}` : A}</span>
@@ -2607,35 +2936,29 @@ var DeparturesCard = class extends i4 {
     const picks = stops.map((stop) => this.picked(stop));
     const first = soonest(picks.map((pick) => pick.next));
     const fit = `look-fit-${this.lineFit.rest}`;
-    if (first < 0) {
-      const text = stops.length ? this.emptyText(stops.find((stop) => stop.problems.length) ?? stops[0]) : this.text("common.no_entities");
-      const icon2 = this.config?.icon || MODE_ICONS.other;
+    const troubles = this.byReason(stops.flatMap((stop) => stop.troubles));
+    const alerts = troubles.map((trouble) => ({ icon: REASON_ICONS[trouble.reason], title: this.troubleTitle(trouble) }));
+    const { next, then, key } = first < 0 ? {} : picks[first];
+    if (!next || !key) {
+      const text = this.text(stops.every((stop) => stop.arrivals) ? "common.no_arrivals" : "common.no_departures");
       return b2`<ha-card class="line">
-                <div class="l-row look-line">
-                    <span class="look-disc"><ha-icon icon=${icon2}></ha-icon></span
-                    ><span class="look-line-main l-msg" title=${text}>${text}</span>
+                <div class="l-row look-line ${fit}">
+                    ${this.headerIcon()}<span class="look-line-main l-msg" title=${text}>${text}</span> ${lineRest(alerts, this.lineFit)}
                 </div>
             </ha-card>`;
     }
-    const { next, then, key } = picks[first];
-    if (!next || !key) {
-      return b2``;
-    }
     const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next);
-    const problems = stops.flatMap((stop) => stop.problems);
-    const alert = problems.length ? [{ icon: "mdi:alert-outline", tone: "alert", title: problems.join("\n") }] : [];
     const parts = others.length ? others.map((other) => ({
       long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
       short: this.countdownText(other),
       icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other
     })) : then ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }] : [];
-    const icon = this.config?.icon || MODE_ICONS[next.mode] || MODE_ICONS.other;
     return b2`<ha-card class="line">
             <button class="l-row look-line ${fit}" @click=${(event) => this.showDetails(key, event.currentTarget)}>
-                <span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>
+                ${this.headerIcon(next)}
                 <span class="look-line-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
                 <span class="l-count">${this.countdownText(next)}</span>
-                ${lineRest([...alert, ...parts], this.lineFit)}
+                ${lineRest([...alerts, ...parts], this.lineFit)}
             </button>
         </ha-card>`;
   }
@@ -2667,13 +2990,18 @@ var DeparturesCard = class extends i4 {
     }
     return false;
   }
-  /** A warning that a sensor can't be shown, with why as its tooltip. */
-  alert(problems, part) {
-    if (!problems.length) {
+  /** In a compact row that shows the list's other sensors, an icon for the ones that can't be shown. */
+  alert(troubles) {
+    if (!troubles.length) {
       return A;
     }
-    const why = problems.join("\n");
-    return b2`<ha-icon class="alert ${part}" icon="mdi:alert-outline" title=${why} aria-label=${why}></ha-icon>`;
+    const why = troubles.map((trouble) => this.troubleTitle(trouble)).join("\n");
+    return b2`<ha-icon class="c-alert" icon=${REASON_ICONS[troubles[0].reason]} title=${why} aria-label=${why}></ha-icon>`;
+  }
+  /** The tooltip of an icon that tells of sensors that can't be shown, which has no room for the info button. */
+  troubleTitle(trouble) {
+    return `${this.troubleText(trouble)}
+${trouble.ids.join(", ")}`;
   }
   /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
   countdown(departure) {
@@ -2754,6 +3082,7 @@ var DeparturesCard = class extends i4 {
       lookHeader,
       lookScroll,
       lookLine,
+      lookMessage,
       layoutStyles,
       i`
                 /* The card is the container its stops measure, so two sit side by side by the card's own width. */
@@ -2907,7 +3236,7 @@ var DeparturesCard = class extends i4 {
                 }
 
                 .panel > .next:last-child,
-                .panel > .message:last-child {
+                .panel > .look-message:last-child {
                     margin-bottom: 4px;
                 }
 
@@ -2938,15 +3267,11 @@ var DeparturesCard = class extends i4 {
                     font-weight: 600;
                 }
 
-                .subtitle,
-                .message {
-                    color: var(--secondary-text-color);
-                }
-
                 /* A secondary text, cut short. Its tooltip has it in full. */
                 /* On a line 2 px shorter than the name's, so on the name's baseline it stays inside the name's line in any
                    font. On the same 20 px, Roboto put it 1 px lower, which made the heading 21 px and cost a card its rows. */
                 .subtitle {
+                    color: var(--secondary-text-color);
                     min-width: 0;
                     font-size: 13px;
                     line-height: 18px;
@@ -2955,9 +3280,14 @@ var DeparturesCard = class extends i4 {
                     text-overflow: ellipsis;
                 }
 
-                .message {
-                    padding: 8px 0 4px;
-                    font-size: 13px;
+                /* Why a stop has nothing to show, where its next departure would be, 8 px under its name. */
+                section > .look-message {
+                    margin-top: 8px;
+                }
+
+                /* Alone in its panel, as the stop has no name, it is in the panel's middle. */
+                .panel > .look-message:only-child {
+                    margin-block: 4px 8px;
                 }
 
                 /* A departure's line is a button that opens its popup. */
@@ -2995,20 +3325,10 @@ var DeparturesCard = class extends i4 {
                     inset: -2px -4px;
                 }
 
-                /* In the narrow card's 12 px padding the stops keep 6 px before the scrollbar, as in the look's 16 px, so the
-                   lit area reaches 4 px past a line's end as past its start and still stops 2 px short of the bar. The title
-                   row ends as far in, so its subtitle stays over the times. */
-                .narrow .look-scroll {
-                    padding-inline-end: 6px;
-                }
-
-                /* Over one stop's scrolling rows, its other parts end as far in as the rows do. */
-                .narrow .stops:not(.look-scroll) > section > :not(.rows) {
-                    margin-inline-end: 2px;
-                }
-
-                .narrow .stops:not(.look-scroll) > section > .next {
-                    width: calc(100% - 2px);
+                /* In the narrow card's 12 px padding the scrollbar is 4 px past the rows, so a lit area reaches 2 px past a
+                   line's end and stops 2 px short of the bar. In a panel it has the panel's own padding. */
+                .narrow:not(.panels) :is(.next, .row)::before {
+                    inset-inline-end: -2px;
                 }
 
                 /* One stop scrolls only its later departures, and its notices and next departure stay over them. The rows
@@ -3047,10 +3367,6 @@ var DeparturesCard = class extends i4 {
 
                 .two-lines .rows.look-scroll::-webkit-scrollbar-track {
                     margin-block: 6px 5px;
-                }
-
-                .narrow .look-header {
-                    padding-inline-end: 2px;
                 }
 
                 /* The stops reach 4 px up into the title row for the next departure's lit area, so the bar starts where

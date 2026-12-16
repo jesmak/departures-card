@@ -1,5 +1,5 @@
 /**
- * The card's visual editor, one column: the layout, the title, the stops with their headings, how many departures each
+ * The card's visual editor, one column: the layout, the title, the icon, the stops with their headings, how many departures each
  * shows, where the destination goes, cancelled ones, notices and whether the stops are one list, each where the layout
  * reads it. Its `rows`, `height` and `hide_scrollbar` are
  * set in YAML only, as a sections view's layout tab sets the card's height, as on the other list cards.
@@ -13,7 +13,7 @@ import { departuresSensors, sectionsOf } from "./departures";
 import { dropdown, editorHelperStyle, helperOf, layoutField } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
-import { DESTINATIONS, LAYOUTS, NOTICE_MODES } from "./types";
+import { DESTINATIONS, ICON_MODES, LAYOUTS, NOTICE_MODES, iconModeOf } from "./types";
 import type { DeparturesCardConfig, Layout, SectionConfig } from "./types";
 
 interface SchemaEntry {
@@ -22,6 +22,7 @@ interface SchemaEntry {
 
 const DEFAULTS: Record<string, unknown> = {
     layout: "full",
+    icon_mode: ICON_MODES[0],
     departures: DEFAULT_DEPARTURES,
     show_cancelled: true,
     notices: "shown",
@@ -36,14 +37,15 @@ const DEFAULTS: Record<string, unknown> = {
 const FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
 
 /**
- * The layout, the title and the stops. A field inside the object selector takes its helper from `description`, as
+ * The layout, the title, the icon and the stops. A field inside the object selector takes its helper from `description`, as
  * ha-form's computeHelper doesn't reach it. `line` has no header, so no title.
  */
-function stopsSchema(hass: HomeAssistant, text: (key: string) => string, layout: Layout) {
+function stopsSchema(hass: HomeAssistant, text: (key: string) => string, layout: Layout, customIcon: boolean) {
     return [
         layoutField(LAYOUTS, text),
         ...(layout === "line" ? [] : [{ name: "title", selector: { text: {} } }]),
-        { name: "icon", selector: { icon: {} } },
+        dropdown("icon_mode", ICON_MODES, text),
+        ...(customIcon ? [{ name: "icon", selector: { icon: {} } }] : []),
         {
             name: "entities",
             required: true,
@@ -86,7 +88,7 @@ function optionsSchema(text: (key: string) => string, layout: Layout) {
 export function formData(config: DeparturesCardConfig): Record<string, unknown> {
     const set = Object.fromEntries(Object.entries(config).filter(([, value]) => value != null));
     const entities: unknown = typeof config.entities === "string" ? [config.entities] : config.entities;
-    return { ...DEFAULTS, ...set, entities: sectionsOf(entities as DeparturesCardConfig["entities"]) };
+    return { ...DEFAULTS, ...set, icon_mode: iconModeOf(config), entities: sectionsOf(entities as DeparturesCardConfig["entities"]) };
 }
 
 /** A stop with nothing but its sensor is written as the plain entity id, so the configuration stays short. */
@@ -107,6 +109,10 @@ export function compactSections(sections: SectionConfig[]): Array<string | Secti
 export function configFromForm(value: DeparturesCardConfig): DeparturesCardConfig {
     const config: DeparturesCardConfig = { ...value };
     config.entities = compactSections((config.entities ?? []) as SectionConfig[]);
+    // A custom icon left empty is no icon, so the mode is kept whenever it is custom. Automatic has no icon of its own.
+    if (config.icon_mode === ICON_MODES[0]) {
+        delete config.icon;
+    }
     for (const key of ["title", "icon"] as const) {
         if (!config[key]) {
             delete config[key];
@@ -141,9 +147,9 @@ class DeparturesCardEditor extends LitElement {
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${stopsSchema(this.hass, (key) => this.text(key), data.layout as Layout)}
+                .schema=${stopsSchema(this.hass, (key) => this.text(key), data.layout as Layout, data.icon_mode === "custom")}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry: SchemaEntry) => (["title", "layout"].includes(entry.name) ? this.helper(entry.name) : undefined)}
+                .computeHelper=${(entry: SchemaEntry) => (["title", "icon", "layout"].includes(entry.name) ? this.helper(entry.name) : undefined)}
                 @value-changed=${this.valueChanged}
             ></ha-form>
             <p class="editor-helper">${this.text("editor.entities_helper")}</p>
@@ -172,7 +178,7 @@ class DeparturesCardEditor extends LitElement {
     }
 
     private helper(name: string): string | undefined {
-        return helperOf((key) => this.text(key), name);
+        return helperOf((key) => this.text(key), name, this.text("common.stops"));
     }
 
     private language(): string {

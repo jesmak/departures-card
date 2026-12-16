@@ -151,20 +151,25 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
     }
 
     .c-msg {
+        --mdc-icon-size: 20px;
         cursor: default;
-        font-size: 13px;
         color: var(--secondary-text-color);
     }
 
-    /* A sensor that can't be shown while others can, in the warning colour. */
-    .alert {
+    /* In the column of the other rows' badges. */
+    .c-msg > ha-icon {
         flex: none;
-        color: var(--warning-color, #ffa600);
+        display: flex;
+        justify-content: center;
+        min-width: var(--badge-width, 0);
     }
 
+    /* A sensor that can't be shown while others can. */
     .c-alert {
         --mdc-icon-size: 20px;
+        flex: none;
         align-self: center;
+        color: var(--secondary-text-color);
     }
 
     /* line: one row of a sections view, as package-tracker-card's. */
@@ -210,9 +215,5 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         line-height: 24px;
         font-weight: var(--ha-font-weight-bold, 700);
         white-space: nowrap;
-    }
-
-    .alert.look-rest-icon {
-        flex: none;
     }
 `)();

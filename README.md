@@ -55,18 +55,19 @@ you make one, give its repository the topic too. A template entity can write the
 
 Every option can be set in the card's visual editor, except the three [set in YAML only](#options-set-in-yaml-only).
 
-| Name             | Type    | Description                                                                                                                                                                                                                                                                    | Default     |
-| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required    |
-| `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required    |
-| `layout`         | string  | `full`, `compact` or `line` ([Layouts](#layouts))                                                                                                                                                                                                                              | `full`      |
-| `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |             |
-| `icon`           | string  | An icon before the title, such as `mdi:bus`. On a card without a title it stands alone in the header                                                                                                                                                                           |             |
-| `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`         |
-| `destination`    | string  | Where a departure's destination goes. `same_line` keeps the departure to one line, its destination cut short when it doesn't fit. `own_line` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                 | `same_line` |
-| `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`      |
-| `notices`        | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`     |
-| `combine`        | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`     |
+| Name             | Type    | Description                                                                                                                                                                                                                                                                    | Default                                   |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required                                  |
+| `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required                                  |
+| `layout`         | string  | `full`, `compact` or `line` ([Layouts](#layouts))                                                                                                                                                                                                                              | `full`                                    |
+| `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |                                           |
+| `icon_mode`      | string  | `auto` is the vehicle type of the departure that leaves first. `custom` is `icon`, and no icon without one. On a card without a title the icon stands alone in the header                                                                                                      | `custom` with an `icon`, otherwise `auto` |
+| `icon`           | string  | An icon of your own, such as `mdi:bus`, with `icon_mode: custom`                                                                                                                                                                                                               |                                           |
+| `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`                                       |
+| `destination`    | string  | Where a departure's destination goes. `same_line` keeps the departure to one line, its destination cut short when it doesn't fit. `own_line` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                 | `same_line`                               |
+| `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`                                    |
+| `notices`        | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`                                   |
+| `combine`        | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`                                   |
 
 Each item of `entities` is an entity id, or an object with these keys:
 
@@ -134,7 +135,11 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
 
 A stop's name, as the card's title or in its heading, only names it and opens nothing. With `combine` the name is
 every stop the list shows, once each, with their direction when they all have the same one. Two stops or more
-are each in a panel of their own. A stop that can't be shown has a line of its own saying why.
+are each in a panel of their own.
+
+A stop that can't be shown says why in its panel. With `combine`, a line over the list says how many sensors aren't
+found or have no data right now. The IDs of the sensors are behind the line's info button. When no stop can be shown, the
+card says so in its middle.
 
 ## Layouts
 
@@ -159,7 +164,7 @@ that can't be shown keeps its row, which says why. It needs nine columns of a se
 <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-dark.png#gh-dark-mode-only" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
 </p>
 
-**`line`** is always one row, with no title. Its disc has the card's `icon`, or the departure's mode without one. It shows the departure that leaves first of all the stops, its destination
+**`line`** is always one row, with no title. It has the same icon as the other layouts. It shows the departure that leaves first of all the stops, its destination
 and its countdown, which is never cut. The other stops' next departures are at its end while they fit, or for one stop
 the time of the departure after it. Where the words don't fit, the other stops become their mode's icon and countdown,
 and on the narrowest card they are left out. It needs six columns at least.
@@ -192,8 +197,9 @@ The card's height follows its content, as long as nothing holds it, and in a sec
 row.
 
 The card is held to a height by rows set in the layout tab of a sections view, two at least, or by `rows` where there is
-no layout tab. Then it is that tall whatever it shows. Its title row stays where it is, and the stops scroll under it
-as one list, fading at the edge where they run on. Two rows fit the title and one stop's next departure, for a small
+no layout tab. Then it is that tall whatever it shows. Its title row stays where it is, and two stops or more scroll
+under it as one list, fading at the edge where they run on. With one stop, or with `combine`, the next departure stays
+too, and the later ones scroll under it. Two rows fit the title and one stop's next departure, for a small
 "next bus" card. Outside a sections view a row is 56 pixels with 8 pixels between two, so two rows are 120 pixels.
 Held, a stop's name keeps to one line too, cut short with an ellipsis.
 
@@ -281,12 +287,14 @@ that names them until they are removed.
   notices no longer need it, as they are always shown in full.
 - **`show_notices: false`** becomes `notices: hidden`.
 
-Three things look different:
+Four things look different:
 
 - One stop, or one list with `combine`, has its name as the card's title when the card has no title of its own, and two
   stops or more are titled "Stops". Set the title to a space for none, as before.
-- A card held to a height scrolls its stops as one list under the title, rather than each stop's later departures on
-  their own.
+- The title has an icon before it, the vehicle type of the departure that leaves first. Set `icon_mode: custom` without
+  an `icon` for none. The icon keeps the header on a card whose title is a space.
+- A card held to a height scrolls two stops or more as one list under the title, rather than each stop's later
+  departures on their own.
 - Where the data comes from has moved from the bottom of the card to the last line of a departure's popup.
 
 ## Upgrading from 1.x
