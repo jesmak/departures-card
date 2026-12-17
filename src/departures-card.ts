@@ -1356,6 +1356,11 @@ export class DeparturesCard extends LitElement {
                     --look-pad: 12px;
                 }
 
+                /* The scrollbar is 1 px out of the padding's middle, so it stays off a row's lit area. */
+                .narrow .look-scroll {
+                    --look-before-bar: 5px;
+                }
+
                 /* The stop's name and subtitle as the title fill the header row but for the notice button at its end. */
                 .head-text {
                     flex: 1 1 auto;
@@ -1578,12 +1583,6 @@ export class DeparturesCard extends LitElement {
                     inset: -2px -4px;
                 }
 
-                /* In the narrow card's 12 px padding the scrollbar is 4 px past the rows, so a lit area reaches 2 px past a
-                   line's end and stops 2 px short of the bar. In a panel it has the panel's own padding. */
-                .narrow:not(.panels) :is(.next, .row)::before {
-                    inset-inline-end: -2px;
-                }
-
                 /* One stop scrolls only its later departures, and its notices and next departure stay over them. The rows
                    take the room those leave, and reach 4 px past a line's start for its lit area, as the panels do. */
                 .held > .stops:not(.look-scroll) {
@@ -1640,6 +1639,7 @@ export class DeparturesCard extends LitElement {
 
                 :is(.next, .row):focus-visible::before {
                     outline: 2px solid var(--primary-color);
+                    outline-offset: -2px;
                 }
 
                 /* The next departure is always 40 px: its destination is cut short rather than moved to a line of its own, so
