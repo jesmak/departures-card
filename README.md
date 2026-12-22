@@ -121,7 +121,7 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
   the arrows there too. With `destination: own_line` the icon is beside the line's badge instead, as the destination has a
   line of its own.
 - **Notices:** a notice about the departure itself, such as "Passengers are directed to train S 106", is in its popup.
-  Its line tells of it with its direction icon in the theme's accent colour, or with an info sign where it has no such
+  Its line tells of it with its direction icon in the theme's info colour, or with an info sign where it has no such
   icon. The stop's own notices, such as track works with buses replacing trains, are each shown in full under its name,
   however many lines they take. With `notices: button` they are behind a button in the warning colour at the end of
   the stop's name, with their count when there are several, which opens them in a popup. The button takes no room of
