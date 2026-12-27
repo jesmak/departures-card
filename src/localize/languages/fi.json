@@ -74,7 +74,7 @@
         "departures_helper": "Pysäkkiä kohden, tai yhteensä, kun pysäkit ovat yhtenä listana. Saapuvissa näytetään enintään kaksi viimeksi saapunutta tai peruttua.",
         "show_cancelled": "Näytä perutut lähdöt",
         "default_time_display": "Oletusaikanäyttö",
-        "default_time_display_helper": "Valitse, missä muodossa lähtöajat näytetään aluksi. Napauta lähtöaikaa vaihtaaksesi vuoron kellonajan ja suhteellisen ajan välillä. Pääasiallinen lähtölaskenta noudattaa tätä asetusta; tarkat ajat näkyvät aina ponnahdusikkunassa.",
+        "default_time_display_helper": "Valitse lähtöaikojen alkuperäinen näyttömuoto. Napauta mitä tahansa lähtöaikaa, niin kaikki kortin lähtöajat ja lähtölaskennat vaihtuvat kellonajan ja suhteellisen ajan välillä. Ponnahdusikkunassa näytetään aina tarkat ajat.",
         "default_time_display_clock": "Kellonaika",
         "default_time_display_relative": "Suhteellinen aika",
         "notices": "Tiedotteet",

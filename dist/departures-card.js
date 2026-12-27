@@ -933,7 +933,7 @@ var en_default = {
     departures_helper: "Per stop, or in total when the stops are one list. Arrivals show at most the latest two that have come in or were cancelled.",
     show_cancelled: "Show cancelled departures",
     default_time_display: "Default time display",
-    default_time_display_helper: "Choose which format departure times start with. Tap a departure time to switch that trip between clock and relative time. The main countdown follows this setting; popup details always show exact times.",
+    default_time_display_helper: "Choose the starting format for departure times. Tap any departure time to switch all departure times and countdowns on the card between clock and relative time. Popup details always show exact times.",
     default_time_display_clock: "Clock time",
     default_time_display_relative: "Relative time",
     notices: "Notices",
@@ -1027,7 +1027,7 @@ var fi_default = {
     departures_helper: "Pys\xE4kki\xE4 kohden, tai yhteens\xE4, kun pys\xE4kit ovat yhten\xE4 listana. Saapuvissa n\xE4ytet\xE4\xE4n enint\xE4\xE4n kaksi viimeksi saapunutta tai peruttua.",
     show_cancelled: "N\xE4yt\xE4 perutut l\xE4hd\xF6t",
     default_time_display: "Oletusaikan\xE4ytt\xF6",
-    default_time_display_helper: "Valitse, miss\xE4 muodossa l\xE4ht\xF6ajat n\xE4ytet\xE4\xE4n aluksi. Napauta l\xE4ht\xF6aikaa vaihtaaksesi vuoron kellonajan ja suhteellisen ajan v\xE4lill\xE4. P\xE4\xE4asiallinen l\xE4ht\xF6laskenta noudattaa t\xE4t\xE4 asetusta; tarkat ajat n\xE4kyv\xE4t aina ponnahdusikkunassa.",
+    default_time_display_helper: "Valitse l\xE4ht\xF6aikojen alkuper\xE4inen n\xE4ytt\xF6muoto. Napauta mit\xE4 tahansa l\xE4ht\xF6aikaa, niin kaikki kortin l\xE4ht\xF6ajat ja l\xE4ht\xF6laskennat vaihtuvat kellonajan ja suhteellisen ajan v\xE4lill\xE4. Ponnahdusikkunassa n\xE4ytet\xE4\xE4n aina tarkat ajat.",
     default_time_display_clock: "Kellonaika",
     default_time_display_relative: "Suhteellinen aika",
     notices: "Tiedotteet",
@@ -2172,7 +2172,7 @@ var DeparturesCard = class extends i4 {
     this.narrow = false;
     this.lineFit = { rest: "words", label: true };
     this.subBelow = false;
-    this.toggledTimes = /* @__PURE__ */ new Set();
+    this.showRelativeTimes = false;
     /** The departures drawn, by their keys, for the popup. */
     this.shown = /* @__PURE__ */ new Map();
     /** The stops' notices behind their buttons, by their popups' keys. */
@@ -2249,7 +2249,7 @@ var DeparturesCard = class extends i4 {
     if (full && !validHeight(config, MIN_ROWS)) {
       throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
     }
-    this.toggledTimes = /* @__PURE__ */ new Set();
+    this.showRelativeTimes = config.default_time_display === "relative";
     this.config = { ...config, entities };
   }
   /** One list only from two different sensors or more: one sensor given twice has nothing to merge. */
@@ -2774,7 +2774,7 @@ var DeparturesCard = class extends i4 {
   }
   /**
    * A later departure's time, line and destination, and at its end how late it is and where it leaves from. Its time
-   * button switches between the configured default and the other mode. One that has come in is dimmed.
+   * button switches every departure time on the card between the two formats. One that has come in is dimmed.
    */
   row(departure, key, mixed) {
     const cancelled = !!departure.cancelled;
@@ -2787,7 +2787,7 @@ var DeparturesCard = class extends i4 {
     if (!cancelled) {
       return b2`
                 <div class="row toggling-time ${arrived ? "came-in" : ""}">
-                    ${this.timeToggle(departure, key)}
+                    ${this.timeToggle(departure)}
                     <button class="row-details" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                         ${details}
                     </button>
@@ -2805,24 +2805,17 @@ var DeparturesCard = class extends i4 {
             </button>
         `;
   }
-  /** Switch one departure between its localized relative time and its estimated clock time. */
-  toggleTime(key) {
-    const toggledTimes = new Set(this.toggledTimes);
-    if (toggledTimes.has(key)) {
-      toggledTimes.delete(key);
-    } else {
-      toggledTimes.add(key);
-    }
-    this.toggledTimes = toggledTimes;
+  /** Switch every departure time on the card between its localized relative time and its clock time. */
+  toggleTimeDisplay() {
+    this.showRelativeTimes = !this.showRelativeTimes;
   }
-  /** A departure's current time and an accessible action to switch between relative and clock time. */
-  timeToggle(departure, key, className = "time-toggle") {
-    const defaultClock = this.config?.default_time_display !== "relative";
-    const showingClock = this.toggledTimes.has(key) ? !defaultClock : defaultClock;
+  /** A departure's current time and an accessible action to switch all times between relative and clock formats. */
+  timeToggle(departure, className = "time-toggle") {
+    const showingClock = !this.showRelativeTimes;
     const time = showingClock ? this.when(departure.estimated) : this.relativeTime(departure.estimated);
     const action = this.text(showingClock ? "common.show_relative_time" : "common.show_clock_time");
     const classes = className === "time-toggle" ? className : `${className} time-toggle`;
-    return b2`<button class=${classes} title=${action} aria-label=${`${time}; ${action}`} @click=${() => this.toggleTime(key)}>
+    return b2`<button class=${classes} title=${action} aria-label=${`${time}; ${action}`} @click=${() => this.toggleTimeDisplay()}>
             ${time}
         </button>`;
   }
@@ -3035,16 +3028,15 @@ var DeparturesCard = class extends i4 {
             </span>
             ${this.alert(stop.troubles)}
         `;
-    const thenKey = then ? `${stop.keyEntity}#${then.key}` : void 0;
     return b2`
             <div class="c-row">
                 <button class="c-row-details" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                     ${details}
                 </button>
                 <span class="c-when">
-                    ${this.timeToggle(next, key, "c-count")}
+                    ${this.timeToggle(next, "c-count")}
                     <span class="c-then">
-                        ${then ? b2`${this.text("common.then")} ${this.timeToggle(then, thenKey, "c-then-time")}` : A}
+                        ${then ? b2`${this.text("common.then")} ${this.timeToggle(then, "c-then-time")}` : A}
                     </span>
                 </span>
             </div>
@@ -3085,7 +3077,7 @@ var DeparturesCard = class extends i4 {
                 <button class="l-row-details" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                     ${details}
                 </button>
-                ${this.timeToggle(next, key, "l-count")} ${rest}
+                ${this.timeToggle(next, "l-count")} ${rest}
             </div>
         </ha-card>`;
   }
@@ -3132,14 +3124,14 @@ ${trouble.ids.join(", ")}`;
   }
   /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
   countdown(departure) {
-    if (this.config?.default_time_display === "relative") {
+    if (this.showRelativeTimes) {
       return this.relativeTime(departure.estimated);
     }
     const minutes = minutesUntil(departure.estimated, Date.now());
     return minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
   }
   countdownText(departure) {
-    if (this.config?.default_time_display === "relative") {
+    if (this.showRelativeTimes) {
       return this.relativeTime(departure.estimated);
     }
     const minutes = minutesUntil(departure.estimated, Date.now());
@@ -4228,7 +4220,7 @@ __decorateClass([
 ], DeparturesCard.prototype, "subBelow", 2);
 __decorateClass([
   r5()
-], DeparturesCard.prototype, "toggledTimes", 2);
+], DeparturesCard.prototype, "showRelativeTimes", 2);
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "open", 2);

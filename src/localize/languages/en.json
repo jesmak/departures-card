@@ -74,7 +74,7 @@
         "departures_helper": "Per stop, or in total when the stops are one list. Arrivals show at most the latest two that have come in or were cancelled.",
         "show_cancelled": "Show cancelled departures",
         "default_time_display": "Default time display",
-        "default_time_display_helper": "Choose which format departure times start with. Tap a departure time to switch that trip between clock and relative time. The main countdown follows this setting; popup details always show exact times.",
+        "default_time_display_helper": "Choose the starting format for departure times. Tap any departure time to switch all departure times and countdowns on the card between clock and relative time. Popup details always show exact times.",
         "default_time_display_clock": "Clock time",
         "default_time_display_relative": "Relative time",
         "notices": "Notices",
