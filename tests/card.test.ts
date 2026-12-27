@@ -1090,7 +1090,7 @@ describe("a departure's popup", () => {
     it("shows a later departure's times with its delay coloured as on its row", async () => {
         const element = await card(flights(), {});
         expect(text(element.shadowRoot!.querySelector(".row"))).toBe("+10 min·13 17.04 SK9709 Tukholma");
-        const popup = await open(element, ".row");
+        const popup = await open(element, ".row-details");
         expect(text(popup)).toBe("SK9709 Tukholma Aikataulu 16.54 Arvio 17.04 +10 min Portti 13 Digitransit, CC BY 4.0");
         expect(text(popup.querySelector(".late"))).toBe("+10 min");
     });
@@ -1106,7 +1106,7 @@ describe("a departure's popup", () => {
         const element = await card(state, {});
         const row = element.shadowRoot!.querySelector(".row.came-in")!;
         expect(text(row.querySelector(".platform"))).toBe("2B");
-        const popup = await open(element, ".row.came-in");
+        const popup = await open(element, ".row.came-in > .row-details");
         expect(text(popup.querySelector(".arrived"))).toBe("Maassa");
         expect(text(popup)).toBe("55 Malaga Tila Maassa Aikataulu 16.54 Alue 2B Digitransit, CC BY 4.0");
     });
@@ -1153,7 +1153,7 @@ describe("a departure's popup", () => {
 
     it("closes when its departure leaves the list", async () => {
         const element = await card(flights(), {});
-        const popup = await open(element, ".row");
+        const popup = await open(element, ".row-details");
         expect(popup.hasAttribute("data-showing")).toBe(true);
         element.hass = hass({ "sensor.kauppatori": [departure("a", 4)] });
         await element.updateComplete;
@@ -1164,27 +1164,27 @@ describe("a departure's popup", () => {
 
     it("closes from its own line, as a key press there does", async () => {
         const element = await card(flights(), {});
-        const popup = await open(element, ".row");
-        await open(element, ".row");
+        const popup = await open(element, ".row-details");
+        await open(element, ".row-details");
         expect(popup.hasAttribute("data-showing")).toBe(false);
         expect(text(popup)).toBe("");
     });
 
     it("doesn't open again from the click that closed it", async () => {
         const element = await card(flights(), {});
-        const popup = await open(element, ".row");
+        const popup = await open(element, ".row-details");
         // A pointer closes the popup before its click arrives.
         popup.hidePopover();
-        await open(element, ".row");
+        await open(element, ".row-details");
         expect(popup.hasAttribute("data-showing")).toBe(false);
         await new Promise((resolve) => setTimeout(resolve));
-        await open(element, ".row");
+        await open(element, ".row-details");
         expect(popup.hasAttribute("data-showing")).toBe(true);
     });
 
     it("moves to another line without opening twice", async () => {
         const element = await card(flights(), {});
-        await open(element, ".row");
+        await open(element, ".row-details");
         const popup = await open(element, ".next");
         expect(popup.hasAttribute("data-showing")).toBe(true);
         expect(text(popup)).toBe("AY9411 Oulu Tila Portille Aikataulu 16.56 Portti 34A Digitransit, CC BY 4.0");
@@ -1193,16 +1193,16 @@ describe("a departure's popup", () => {
     // happy-dom lays nothing out, so the card is where `left` says and as wide as `width`, in a window 1024 px wide. The
     // popup is 32 px narrower than the card, at most 360 px, and at least 8 px from the window's edges.
     it.each([
-        ["centred on the card", ".row", 100, 400, ["120px", "360px"]],
+        ["centred on the card", ".row-details", 100, 400, ["120px", "360px"]],
         ["centred on the card from its next departure", ".next", 100, 400, ["120px", "360px"]],
-        ["32 px narrower than a narrow card", ".row", 100, 340, ["116px", "308px"]],
-        ["kept on the screen at its left", ".row", -50, 400, ["8px", "360px"]],
-        ["kept on the screen at its right", ".row", 900, 400, ["656px", "360px"]],
+        ["32 px narrower than a narrow card", ".row-details", 100, 340, ["116px", "308px"]],
+        ["kept on the screen at its left", ".row-details", -50, 400, ["8px", "360px"]],
+        ["kept on the screen at its right", ".row-details", 900, 400, ["656px", "360px"]],
     ])("opens %s", async (_name, opener, left, width, expected) => {
         const element = await card(flights(), {});
         const root = element.shadowRoot!;
         root.querySelector<HTMLElement>("ha-card")!.getBoundingClientRect = () => ({ left, width, top: 0, bottom: 300 }) as DOMRect;
-        for (const line of root.querySelectorAll<HTMLElement>(".next, .row")) {
+        for (const line of root.querySelectorAll<HTMLElement>(".next, .row-details")) {
             line.getBoundingClientRect = () => ({ left: left + 16, top: 100, bottom: 140 }) as DOMRect;
         }
         const popup = await open(element, opener);
@@ -1228,20 +1228,20 @@ describe("a departure's popup", () => {
 
     it("opens with one click after the card has been off the page with its popup showing", async () => {
         const element = await card(flights(), {});
-        const popup = await open(element, ".row");
+        const popup = await open(element, ".row-details");
         const parent = element.parentElement!;
         element.remove();
         // Taken off the page, the browser hides the popup without telling it.
         popup.removeAttribute("data-showing");
         parent.append(element);
         await element.updateComplete;
-        await open(element, ".row");
+        await open(element, ".row-details");
         expect(popup.hasAttribute("data-showing")).toBe(true);
     });
 
     it("closes from its close button", async () => {
         const element = await card(flights(), {});
-        const popup = await open(element, ".row");
+        const popup = await open(element, ".row-details");
         const close = popup.querySelector<HTMLElement>(".close")!;
         expect(close.getAttribute("aria-label")).toBe("Sulje");
         close.click();
@@ -1260,7 +1260,7 @@ describe("a departure's popup", () => {
 
     it("closes when anything scrolls", async () => {
         const element = await card(flights(), {});
-        const popup = await open(element, ".row");
+        const popup = await open(element, ".row-details");
         window.dispatchEvent(new Event("scroll"));
         expect(popup.hasAttribute("data-showing")).toBe(false);
     });
@@ -1270,7 +1270,7 @@ describe("a departure's popup", () => {
         delete popovers.hidePopover;
         const element = await card(flights(), {});
         expect(element.shadowRoot!.querySelector(".details")).toBeNull();
-        element.shadowRoot!.querySelector<HTMLElement>(".row")!.click();
+        element.shadowRoot!.querySelector<HTMLElement>(".row-details")!.click();
         await element.updateComplete;
         expect(element.shadowRoot!.querySelector(".details")).toBeNull();
     });
@@ -1365,7 +1365,7 @@ describe("the compact and line layouts", () => {
     it("opens the departure's popup from a compact row and from the line", async () => {
         for (const layout of ["compact", "line"] as const) {
             const element = await card(state(), { layout, ...twoStops });
-            const button = element.shadowRoot!.querySelector<HTMLElement>(layout === "line" ? ".l-row" : ".c-row")!;
+            const button = element.shadowRoot!.querySelector<HTMLElement>(layout === "line" ? ".l-row-details" : ".c-row-details")!;
             button.click();
             await element.updateComplete;
             expect(text(element.shadowRoot!.querySelector(".details .details-title .headsign"))).toBe(

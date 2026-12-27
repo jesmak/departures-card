@@ -10,7 +10,7 @@ var __decorateClass = (decorators, target, key, kind) => {
   return result;
 };
 
-// node_modules/@lit/reactive-element/css-tag.js
+// ../departures-card/node_modules/@lit/reactive-element/css-tag.js
 var t = globalThis;
 var e = t.ShadowRoot && (void 0 === t.ShadyCSS || t.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype;
 var s = /* @__PURE__ */ Symbol();
@@ -55,7 +55,7 @@ var c = e ? (t6) => t6 : (t6) => t6 instanceof CSSStyleSheet ? ((t7) => {
   return r(e6);
 })(t6) : t6;
 
-// node_modules/@lit/reactive-element/reactive-element.js
+// ../departures-card/node_modules/@lit/reactive-element/reactive-element.js
 var { is: i2, defineProperty: e2, getOwnPropertyDescriptor: h, getOwnPropertyNames: r2, getOwnPropertySymbols: o2, getPrototypeOf: n2 } = Object;
 var a = globalThis;
 var c2 = a.trustedTypes;
@@ -277,7 +277,7 @@ var y = class extends HTMLElement {
 };
 y.elementStyles = [], y.shadowRootOptions = { mode: "open" }, y[d("elementProperties")] = /* @__PURE__ */ new Map(), y[d("finalized")] = /* @__PURE__ */ new Map(), p?.({ ReactiveElement: y }), (a.reactiveElementVersions ?? (a.reactiveElementVersions = [])).push("2.1.2");
 
-// node_modules/lit-html/lit-html.js
+// ../departures-card/node_modules/lit-html/lit-html.js
 var t2 = globalThis;
 var i3 = (t6) => t6;
 var s2 = t2.trustedTypes;
@@ -532,7 +532,7 @@ var D = (t6, i7, s5) => {
   return h4._$AI(t6), h4;
 };
 
-// node_modules/lit-element/lit-element.js
+// ../departures-card/node_modules/lit-element/lit-element.js
 var s3 = globalThis;
 var i4 = class extends y {
   constructor() {
@@ -562,14 +562,14 @@ var o4 = s3.litElementPolyfillSupport;
 o4?.({ LitElement: i4 });
 (s3.litElementVersions ?? (s3.litElementVersions = [])).push("4.2.2");
 
-// node_modules/@lit/reactive-element/decorators/custom-element.js
+// ../departures-card/node_modules/@lit/reactive-element/decorators/custom-element.js
 var t3 = (t6) => (e6, o6) => {
   void 0 !== o6 ? o6.addInitializer(() => {
     customElements.define(t6, e6);
   }) : customElements.define(t6, e6);
 };
 
-// node_modules/@lit/reactive-element/decorators/property.js
+// ../departures-card/node_modules/@lit/reactive-element/decorators/property.js
 var o5 = { attribute: true, type: String, converter: u, reflect: false, hasChanged: f };
 var r4 = (t6 = o5, e6, r6) => {
   const { kind: n5, metadata: i7 } = r6;
@@ -599,12 +599,12 @@ function n4(t6) {
   })(t6, e6, o6);
 }
 
-// node_modules/@lit/reactive-element/decorators/state.js
+// ../departures-card/node_modules/@lit/reactive-element/decorators/state.js
 function r5(r6) {
   return n4({ ...r6, state: true, attribute: false });
 }
 
-// node_modules/lit-html/directive.js
+// ../departures-card/node_modules/lit-html/directive.js
 var t4 = { ATTRIBUTE: 1, CHILD: 2, PROPERTY: 3, BOOLEAN_ATTRIBUTE: 4, EVENT: 5, ELEMENT: 6 };
 var e5 = (t6) => (...e6) => ({ _$litDirective$: t6, values: e6 });
 var i5 = class {
@@ -624,7 +624,7 @@ var i5 = class {
   }
 };
 
-// node_modules/lit-html/directive-helpers.js
+// ../departures-card/node_modules/lit-html/directive-helpers.js
 var { I: t5 } = j;
 var i6 = (o6) => o6;
 var s4 = () => document.createComment("");
@@ -657,7 +657,7 @@ var h3 = (o6) => {
   o6._$AR(), o6._$AA.remove();
 };
 
-// node_modules/lit-html/directives/repeat.js
+// ../departures-card/node_modules/lit-html/directives/repeat.js
 var u4 = (e6, s5, t6) => {
   const r6 = /* @__PURE__ */ new Map();
   for (let l3 = s5; l3 <= t6; l3++) r6.set(e6[l3], l3);
@@ -865,6 +865,7 @@ var en_default = {
     invalid_title: "Invalid title. It must be text.",
     invalid_icon: "Invalid icon. It must be text, such as mdi:bus.",
     invalid_icon_mode: "Invalid icon_mode. It must be auto or custom.",
+    invalid_time_display: "Invalid default_time_display. It must be clock or relative.",
     invalid_departures: "Invalid configuration. The number of departures must be a whole number, at least 1.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
     invalid_layout: "Invalid layout. It must be full, compact or line.",
@@ -883,6 +884,8 @@ var en_default = {
     away_one: "The data of one sensor is not available right now",
     no_departures: "No upcoming departures",
     now: "Now",
+    show_clock_time: "Show clock time",
+    show_relative_time: "Show relative time",
     min: "min",
     cancelled: "Cancelled",
     track: "Track",
@@ -929,6 +932,10 @@ var en_default = {
     departures: "Departures shown",
     departures_helper: "Per stop, or in total when the stops are one list. Arrivals show at most the latest two that have come in or were cancelled.",
     show_cancelled: "Show cancelled departures",
+    default_time_display: "Default time display",
+    default_time_display_helper: "Choose which format departure times start with. Tap a departure time to switch that trip between clock and relative time. The main countdown follows this setting; popup details always show exact times.",
+    default_time_display_clock: "Clock time",
+    default_time_display_relative: "Relative time",
     notices: "Notices",
     notices_helper: "Track works and other notices for the whole stop",
     notices_shown: "In full under the stop's name",
@@ -952,6 +959,7 @@ var fi_default = {
     invalid_title: "Virheellinen otsikko (title). Sen on oltava teksti\xE4.",
     invalid_icon: "Virheellinen kuvake (icon). Sen on oltava teksti\xE4, esimerkiksi mdi:bus.",
     invalid_icon_mode: "Virheellinen kuvakkeen valinta (icon_mode). Sen on oltava auto tai custom.",
+    invalid_time_display: "Virheellinen oletusaikan\xE4ytt\xF6 (default_time_display). Sen on oltava clock tai relative.",
     invalid_departures: "Virheellinen konfiguraatio. L\xE4ht\xF6jen m\xE4\xE4r\xE4n pit\xE4\xE4 olla kokonaisluku, v\xE4hint\xE4\xE4n 1.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. README kertoo lis\xE4\xE4 p\xE4ivitt\xE4misest\xE4.",
     invalid_layout: "Virheellinen asettelu (layout). Sen on oltava full, compact tai line.",
@@ -970,6 +978,8 @@ var fi_default = {
     away_one: "Yhden anturin tiedot eiv\xE4t ole juuri nyt saatavilla",
     no_departures: "Ei tulevia l\xE4ht\xF6j\xE4",
     now: "Nyt",
+    show_clock_time: "N\xE4yt\xE4 kellonaika",
+    show_relative_time: "N\xE4yt\xE4 suhteellinen aika",
     min: "min",
     cancelled: "Peruttu",
     track: "Raide",
@@ -1016,6 +1026,10 @@ var fi_default = {
     departures: "N\xE4ytett\xE4vi\xE4 l\xE4ht\xF6j\xE4",
     departures_helper: "Pys\xE4kki\xE4 kohden, tai yhteens\xE4, kun pys\xE4kit ovat yhten\xE4 listana. Saapuvissa n\xE4ytet\xE4\xE4n enint\xE4\xE4n kaksi viimeksi saapunutta tai peruttua.",
     show_cancelled: "N\xE4yt\xE4 perutut l\xE4hd\xF6t",
+    default_time_display: "Oletusaikan\xE4ytt\xF6",
+    default_time_display_helper: "Valitse, miss\xE4 muodossa l\xE4ht\xF6ajat n\xE4ytet\xE4\xE4n aluksi. Napauta l\xE4ht\xF6aikaa vaihtaaksesi vuoron kellonajan ja suhteellisen ajan v\xE4lill\xE4. P\xE4\xE4asiallinen l\xE4ht\xF6laskenta noudattaa t\xE4t\xE4 asetusta; tarkat ajat n\xE4kyv\xE4t aina ponnahdusikkunassa.",
+    default_time_display_clock: "Kellonaika",
+    default_time_display_relative: "Suhteellinen aika",
     notices: "Tiedotteet",
     notices_helper: "Rataty\xF6t ja muut koko pys\xE4kki\xE4 koskevat tiedotteet",
     notices_shown: "Kokonaan pys\xE4kin nimen alla",
@@ -1072,6 +1086,7 @@ function iconModeOf(config) {
 var LAYOUTS = ["full", "compact", "line"];
 var DESTINATIONS = ["same_line", "own_line"];
 var NOTICE_MODES = ["shown", "button", "hidden"];
+var DEFAULT_TIME_DISPLAYS = ["clock", "relative"];
 
 // src/editor.ts
 var DEFAULTS = {
@@ -1079,6 +1094,7 @@ var DEFAULTS = {
   icon_mode: ICON_MODES[0],
   departures: DEFAULT_DEPARTURES,
   show_cancelled: true,
+  default_time_display: "clock",
   notices: "shown",
   destination: "same_line",
   combine: false
@@ -1117,6 +1133,7 @@ function optionsSchema(text, layout) {
     { name: "departures", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
     dropdown("destination", DESTINATIONS, text),
     { name: "show_cancelled", selector: { boolean: {} } },
+    dropdown("default_time_display", DEFAULT_TIME_DISPLAYS, text),
     dropdown("notices", NOTICE_MODES, text),
     { name: "combine", selector: { boolean: {} } }
   ];
@@ -1482,17 +1499,36 @@ var layoutStyles = /* @__PURE__ */ (() => i`
     }
 
     @media (hover: hover) {
-        button.c-row:hover::before {
+        .c-row:hover::before {
             background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
         }
     }
 
-    .c-row:focus-visible {
+    .c-row:focus-visible,
+    .c-row:has(> .c-row-details:focus-visible, > .c-when .time-toggle:focus-visible) {
         outline: none;
     }
 
-    .c-row:focus-visible::before {
+    .c-row:focus-visible::before,
+    .c-row:has(> .c-row-details:focus-visible, > .c-when .time-toggle:focus-visible)::before {
         outline: 2px solid var(--primary-color);
+    }
+
+    .c-row-details {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
     }
 
     .c-what {
@@ -1522,6 +1558,20 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         line-height: 16px;
         min-height: 16px;
         color: var(--secondary-text-color);
+    }
+
+    .c-then-time {
+        font-size: inherit;
+        line-height: inherit;
+        font-weight: var(--ha-font-weight-bold, 700);
+    }
+
+    .compact .time-toggle {
+        min-width: 0;
+    }
+
+    .c-relative {
+        font-weight: var(--ha-font-weight-bold, 700);
     }
 
     .c-when {
@@ -1581,15 +1631,38 @@ var layoutStyles = /* @__PURE__ */ (() => i`
         border-radius: inherit;
     }
 
+    .l-row-details {
+        flex: 0 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
     @media (hover: hover) {
-        button.l-row:hover {
+        .l-row:hover {
             background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
         }
     }
 
-    .l-row:focus-visible {
+    .l-row:focus-visible,
+    .l-row:has(> .l-row-details:focus-visible, > .time-toggle:focus-visible) {
         outline: 2px solid var(--primary-color);
         outline-offset: -2px;
+    }
+
+    .l-row-details:focus-visible,
+    .l-row .time-toggle:focus-visible {
+        outline: none;
     }
 
     .l-msg {
@@ -2099,6 +2172,7 @@ var DeparturesCard = class extends i4 {
     this.narrow = false;
     this.lineFit = { rest: "words", label: true };
     this.subBelow = false;
+    this.toggledTimes = /* @__PURE__ */ new Set();
     /** The departures drawn, by their keys, for the popup. */
     this.shown = /* @__PURE__ */ new Map();
     /** The stops' notices behind their buttons, by their popups' keys. */
@@ -2149,6 +2223,9 @@ var DeparturesCard = class extends i4 {
     if (config.icon_mode != null && !ICON_MODES.includes(config.icon_mode)) {
       throw new Error(translate(browserLanguage(), "common.invalid_icon_mode"));
     }
+    if (config.default_time_display != null && !DEFAULT_TIME_DISPLAYS.includes(config.default_time_display)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_time_display"));
+    }
     if (config.departures != null && !(Number.isInteger(config.departures) && config.departures >= 1)) {
       throw new Error(translate(browserLanguage(), "common.invalid_departures"));
     }
@@ -2172,6 +2249,7 @@ var DeparturesCard = class extends i4 {
     if (full && !validHeight(config, MIN_ROWS)) {
       throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
     }
+    this.toggledTimes = /* @__PURE__ */ new Set();
     this.config = { ...config, entities };
   }
   /** One list only from two different sensors or more: one sensor given twice has nothing to merge. */
@@ -2306,7 +2384,7 @@ var DeparturesCard = class extends i4 {
   alignBadges() {
     for (const rows of this.renderRoot.querySelectorAll(".rows, .c-stops")) {
       for (const [part, property] of [
-        [".time", "--time-width"],
+        [".time, .time-toggle", "--time-width"],
         [".badge", "--badge-width"]
       ]) {
         rows.style.removeProperty(property);
@@ -2695,24 +2773,58 @@ var DeparturesCard = class extends i4 {
         `;
   }
   /**
-   * A later departure on one line: its time, line and destination, and at its end how late it is and where it
-   * leaves from. One that has come in is dimmed. Whatever else it says is in its popup, which its icon tells of.
+   * A later departure's time, line and destination, and at its end how late it is and where it leaves from. Its time
+   * button switches between the configured default and the other mode. One that has come in is dimmed.
    */
   row(departure, key, mixed) {
     const cancelled = !!departure.cancelled;
     const arrived = !cancelled && !!departure.arrived;
     const beside = this.config?.destination === "own_line";
+    const details = b2`
+            ${this.end(departure)} ${this.badge(departure, "small")} ${beside ? this.statusIcon(departure, mixed, mixed) : A}
+            <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, mixed, mixed, !beside)}</span>
+        `;
+    if (!cancelled) {
+      return b2`
+                <div class="row toggling-time ${arrived ? "came-in" : ""}">
+                    ${this.timeToggle(departure, key)}
+                    <button class="row-details" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+                        ${details}
+                    </button>
+                </div>
+            `;
+    }
     return b2`
             <button
                 class="row ${cancelled ? "cancelled" : ""} ${arrived ? "came-in" : ""}"
                 @click=${(event) => this.showDetails(key, event.currentTarget)}
             >
                 ${this.end(departure)}
-                <span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>
-                ${this.badge(departure, "small")} ${beside ? this.statusIcon(departure, mixed, mixed) : A}
-                <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, mixed, mixed, !beside)}</span>
+                <span class="time">${cancelled ? this.when(departure.scheduled, true) : this.when(departure.estimated)}</span>
+                ${details}
             </button>
         `;
+  }
+  /** Switch one departure between its localized relative time and its estimated clock time. */
+  toggleTime(key) {
+    const toggledTimes = new Set(this.toggledTimes);
+    if (toggledTimes.has(key)) {
+      toggledTimes.delete(key);
+    } else {
+      toggledTimes.add(key);
+    }
+    this.toggledTimes = toggledTimes;
+  }
+  /** A departure's current time and an accessible action to switch between relative and clock time. */
+  timeToggle(departure, key, className = "time-toggle") {
+    const defaultClock = this.config?.default_time_display !== "relative";
+    const showingClock = this.toggledTimes.has(key) ? !defaultClock : defaultClock;
+    const time = showingClock ? this.when(departure.estimated) : this.relativeTime(departure.estimated);
+    const action = this.text(showingClock ? "common.show_relative_time" : "common.show_clock_time");
+    const classes = className === "time-toggle" ? className : `${className} time-toggle`;
+    return b2`<button class=${classes} title=${action} aria-label=${`${time}; ${action}`} @click=${() => this.toggleTime(key)}>
+            ${time}
+        </button>`;
   }
   /**
    * What ends a departure's line: that it is cancelled, or its delay and its gate or track, the numbers without their
@@ -2915,18 +3027,28 @@ var DeparturesCard = class extends i4 {
     if (!next || !key) {
       return this.emptyRow(stop, sub);
     }
-    return b2`<button class="c-row" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+    const details = b2`
             ${this.badge(next, "large")}
             <span class="c-what">
                 <span class="c-dest" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
                 ${sub ? b2`<span class="c-sub" title=${sub}>${sub}</span>` : A}
             </span>
             ${this.alert(stop.troubles)}
-            <span class="c-when">
-                <span class="c-count">${this.countdown(next)}</span>
-                <span class="c-then">${then ? b2`${this.text("common.then")} ${this.when(then.estimated)}` : A}</span>
-            </span>
-        </button>`;
+        `;
+    const thenKey = then ? `${stop.keyEntity}#${then.key}` : void 0;
+    return b2`
+            <div class="c-row">
+                <button class="c-row-details" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+                    ${details}
+                </button>
+                <span class="c-when">
+                    ${this.timeToggle(next, key, "c-count")}
+                    <span class="c-then">
+                        ${then ? b2`${this.text("common.then")} ${this.timeToggle(then, thenKey, "c-then-time")}` : A}
+                    </span>
+                </span>
+            </div>
+        `;
   }
   /**
    * `line`: one row, the soonest departure's destination and its countdown, with the other stops' countdowns at its
@@ -2952,14 +3074,19 @@ var DeparturesCard = class extends i4 {
       long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
       short: this.countdownText(other),
       icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other
-    })) : then ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }] : [];
+    })) : then ? [{ long: `${this.text("common.then")} ${this.countdownText(then)}` }] : [];
+    const details = b2`
+            ${this.headerIcon(next)}
+            <span class="look-line-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
+        `;
+    const rest = lineRest([...alerts, ...parts], this.lineFit);
     return b2`<ha-card class="line">
-            <button class="l-row look-line ${fit}" @click=${(event) => this.showDetails(key, event.currentTarget)}>
-                ${this.headerIcon(next)}
-                <span class="look-line-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
-                <span class="l-count">${this.countdownText(next)}</span>
-                ${lineRest([...alerts, ...parts], this.lineFit)}
-            </button>
+            <div class="l-row look-line ${fit}">
+                <button class="l-row-details" @click=${(event) => this.showDetails(key, event.currentTarget)}>
+                    ${details}
+                </button>
+                ${this.timeToggle(next, key, "l-count")} ${rest}
+            </div>
         </ha-card>`;
   }
   /**
@@ -3005,12 +3132,35 @@ ${trouble.ids.join(", ")}`;
   }
   /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
   countdown(departure) {
+    if (this.config?.default_time_display === "relative") {
+      return this.relativeTime(departure.estimated);
+    }
     const minutes = minutesUntil(departure.estimated, Date.now());
     return minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
   }
   countdownText(departure) {
+    if (this.config?.default_time_display === "relative") {
+      return this.relativeTime(departure.estimated);
+    }
     const minutes = minutesUntil(departure.estimated, Date.now());
     return minutes === null ? this.whenText(departure.estimated) : minutes < 1 ? this.text("common.now") : `${minutes} ${this.text("common.min")}`;
+  }
+  /** A localized, concise time relative to now, using the largest useful unit. */
+  relativeTime(time) {
+    const seconds = (Date.parse(time) - Date.now()) / 1e3;
+    if (!Number.isFinite(seconds)) {
+      return this.whenText(time);
+    }
+    if (Math.abs(seconds) < 60) {
+      return this.text("common.now");
+    }
+    const absoluteSeconds = Math.abs(seconds);
+    const unit = absoluteSeconds < 60 * 60 ? "minute" : absoluteSeconds < 24 * 60 * 60 ? "hour" : "day";
+    const divisor = unit === "minute" ? 60 : unit === "hour" ? 60 * 60 : 24 * 60 * 60;
+    return new Intl.RelativeTimeFormat(this.language(), { numeric: "auto", style: "narrow" }).format(
+      Math.trunc(seconds / divisor),
+      unit
+    );
   }
   whenText(time) {
     const day = dayLabel(time, Date.now(), this.language(), this.timeZone());
@@ -3307,6 +3457,19 @@ ${trouble.ids.join(", ")}`;
                     cursor: pointer;
                 }
 
+                .row-details,
+                .time-toggle {
+                    margin: 0;
+                    padding: 0;
+                    border: 0;
+                    border-radius: 0;
+                    background: none;
+                    color: inherit;
+                    font: inherit;
+                    text-align: start;
+                    cursor: pointer;
+                }
+
                 /* Under the pointer a line is lit with the same 4 px around its text on every side, so the light reaches into
                    the card's padding at the sides, and stops 2 px short of the row above and below, clear of the divider's
                    label. Keyboard focus rings the same shape. */
@@ -3384,7 +3547,8 @@ ${trouble.ids.join(", ")}`;
                     outline: none;
                 }
 
-                :is(.next, .row):focus-visible::before {
+                :is(.next, .row):focus-visible::before,
+                .row:has(> .time-toggle:focus-visible, > .row-details:focus-visible)::before {
                     outline: 2px solid var(--primary-color);
                     outline-offset: -2px;
                 }
@@ -3531,8 +3695,8 @@ ${trouble.ids.join(", ")}`;
 
                 .two-lines .row {
                     display: grid;
-                    grid-template-columns: auto auto minmax(0, 1fr) auto;
-                    grid-template-areas: "time badge icon end" ". headsign headsign headsign";
+                    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+                    grid-template-areas: "time badge icon end relative" ". headsign headsign headsign headsign";
                     gap: 0 10px;
                     padding: 5px 0;
                 }
@@ -3551,7 +3715,56 @@ ${trouble.ids.join(", ")}`;
                     align-self: center;
                 }
 
+                .two-lines .row .relative-time {
+                    grid-area: relative;
+                    align-self: center;
+                }
+
                 .two-lines .row .headsign {
+                    grid-area: headsign;
+                    font-size: 13px;
+                    line-height: 18px;
+                    color: var(--secondary-text-color);
+                }
+
+                .two-lines .row.toggling-time {
+                    grid-template-columns: auto minmax(0, 1fr);
+                    grid-template-areas: "time details";
+                    gap: 0 10px;
+                    padding: 5px 0;
+                }
+
+                .two-lines .row.toggling-time .time-toggle {
+                    grid-area: time;
+                    align-self: center;
+                }
+
+                .two-lines .row.toggling-time .row-details {
+                    grid-area: details;
+                    width: 100%;
+                    display: grid;
+                    grid-template-columns: auto minmax(0, 1fr) auto;
+                    grid-template-areas: "badge icon end" "headsign headsign headsign";
+                    gap: 0 10px;
+                    align-items: center;
+                }
+
+                .two-lines .row.toggling-time .row-details > .badge {
+                    grid-area: badge;
+                    justify-self: start;
+                }
+
+                .two-lines .row.toggling-time .row-details > .direction {
+                    grid-area: icon;
+                    align-self: center;
+                }
+
+                .two-lines .row.toggling-time .row-details > .end {
+                    grid-area: end;
+                    align-self: center;
+                }
+
+                .two-lines .row.toggling-time .row-details > .headsign {
                     grid-area: headsign;
                     font-size: 13px;
                     line-height: 18px;
@@ -3688,15 +3901,36 @@ ${trouble.ids.join(", ")}`;
                     order: 1;
                 }
 
+                .row .relative-time {
+                    order: 2;
+                    flex: none;
+                    color: var(--secondary-text-color);
+                    font-size: 12px;
+                    font-weight: var(--ha-font-weight-bold, 700);
+                    line-height: 16px;
+                    text-align: end;
+                    white-space: nowrap;
+                }
+
                 /* As wide as the widest time in its list, its day included, which alignBadges measures, so the widest starts at
                    the card's edge as the next departure's badge does. Ending at the column's end, so every time is as far from
                    its line and the clock times line up, with a day standing out in front. */
-                .time {
+                .time,
+                .time-toggle {
                     flex: none;
                     min-width: var(--time-width, 0);
                     text-align: end;
                     font-weight: var(--ha-font-weight-bold, 700);
                     white-space: nowrap;
+                    font-variant-numeric: proportional-nums;
+                }
+
+                .row-details {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
                 }
 
                 /* The day in front of a time that isn't today: quieter than the time, but there. Its own line height, so the
@@ -3837,7 +4071,8 @@ ${trouble.ids.join(", ")}`;
                 .row.cancelled .headsign,
                 .row.cancelled .time,
                 .row.came-in .headsign,
-                .row.came-in .time {
+                .row.came-in .time,
+                .row.came-in .time-toggle {
                     color: var(--secondary-text-color);
                 }
 
@@ -3991,6 +4226,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "subBelow", 2);
+__decorateClass([
+  r5()
+], DeparturesCard.prototype, "toggledTimes", 2);
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "open", 2);

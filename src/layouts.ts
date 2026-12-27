@@ -93,17 +93,36 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
     }
 
     @media (hover: hover) {
-        button.c-row:hover::before {
+        .c-row:hover::before {
             background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
         }
     }
 
-    .c-row:focus-visible {
+    .c-row:focus-visible,
+    .c-row:has(> .c-row-details:focus-visible, > .c-when .time-toggle:focus-visible) {
         outline: none;
     }
 
-    .c-row:focus-visible::before {
+    .c-row:focus-visible::before,
+    .c-row:has(> .c-row-details:focus-visible, > .c-when .time-toggle:focus-visible)::before {
         outline: 2px solid var(--primary-color);
+    }
+
+    .c-row-details {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
     }
 
     .c-what {
@@ -133,6 +152,20 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         line-height: 16px;
         min-height: 16px;
         color: var(--secondary-text-color);
+    }
+
+    .c-then-time {
+        font-size: inherit;
+        line-height: inherit;
+        font-weight: var(--ha-font-weight-bold, 700);
+    }
+
+    .compact .time-toggle {
+        min-width: 0;
+    }
+
+    .c-relative {
+        font-weight: var(--ha-font-weight-bold, 700);
     }
 
     .c-when {
@@ -192,15 +225,38 @@ export const layoutStyles = /* @__PURE__ */ (() => css`
         border-radius: inherit;
     }
 
+    .l-row-details {
+        flex: 0 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
     @media (hover: hover) {
-        button.l-row:hover {
+        .l-row:hover {
             background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
         }
     }
 
-    .l-row:focus-visible {
+    .l-row:focus-visible,
+    .l-row:has(> .l-row-details:focus-visible, > .time-toggle:focus-visible) {
         outline: 2px solid var(--primary-color);
         outline-offset: -2px;
+    }
+
+    .l-row-details:focus-visible,
+    .l-row .time-toggle:focus-visible {
+        outline: none;
     }
 
     .l-msg {
