@@ -300,6 +300,15 @@
             }
         },
         {
+            "name": "time-left",
+            "width": 500,
+            "card": {
+                "type": "custom:departures-card",
+                "entities": ["sensor.keskustori_tke0001"],
+                "default_time_display": "relative"
+            }
+        },
+        {
             "name": "two-stops",
             "width": 800,
             "card": {

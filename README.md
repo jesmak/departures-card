@@ -6,10 +6,14 @@ the departures format.
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/one-stop-light.png#gh-light-mode-only" width="400" alt="A bus stop, the next bus large with its countdown and delay, and three trams and buses after it">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/one-stop-dark.png#gh-dark-mode-only" width="400" alt="A bus stop, the next bus large with its countdown and delay, and three trams and buses after it">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/station-light.png#gh-light-mode-only" width="400" alt="A railway station with a track works notice, the next train large with its track, and a cancelled train among the ones after it">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/station-dark.png#gh-dark-mode-only" width="400" alt="A railway station with a track works notice, the next train large with its track, and a cancelled train among the ones after it">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/one-stop-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/one-stop-light.png" width="400" alt="A bus stop, the next bus large with its countdown and delay, and three trams and buses after it">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/station-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/station-light.png" width="400" alt="A railway station with a track works notice, the next train large with its track, and a cancelled train among the ones after it">
+</picture>
 </p>
 
 ## What is it?
@@ -19,8 +23,10 @@ section of its own, with the next departure large, its line, destination and a c
 below. Several stops fit in one card, such as both sides of a street or an airport's departures and arrivals. They sit
 side by side when the card is wide enough, or make one list by time.
 
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/two-stops-light.png#gh-light-mode-only" width="810" alt="A bus stop and a railway station side by side in one card, each with its next departure large and the following ones below">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/two-stops-dark.png#gh-dark-mode-only" width="810" alt="A bus stop and a railway station side by side in one card, each with its next departure large and the following ones below">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/two-stops-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/two-stops-light.png" width="810" alt="A bus stop and a railway station side by side in one card, each with its next departure large and the following ones below">
+</picture>
 
 The card reads sensors in the [departures format](docs/departures-format.md), so it works with any integration that
 writes it:
@@ -136,11 +142,20 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
   the stop's name, with their count when there are several, which opens them in a popup. The button takes no room of
   its own, so a notice coming or going doesn't move the departures.
 
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/stop-with-notices-light.png#gh-light-mode-only" width="510" alt="A bus stop with its own notice under its name, and an info sign in front of the destination of the next departure and of a later one, which have a notice in their popups">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/stop-with-notices-dark.png#gh-dark-mode-only" width="510" alt="A bus stop with its own notice under its name, and an info sign in front of the destination of the next departure and of a later one, which have a notice in their popups">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/time-left-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/time-left-light.png" width="510" alt="A bus stop with default_time_display relative, every departure with the time left, the last one over an hour away with hours and minutes">
+</picture>
 
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-light.png#gh-light-mode-only" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, each flight's gate or arrival area at the end of its line, and a cancelled flight with an outlined badge">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-dark.png#gh-dark-mode-only" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, each flight's gate or arrival area at the end of its line, and a cancelled flight with an outlined badge">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/stop-with-notices-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/stop-with-notices-light.png" width="510" alt="A bus stop with its own notice under its name, and an info sign in front of the destination of the next departure and of a later one, which have a notice in their popups">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/airport-light.png" width="510" alt="An airport's departures and arrivals as one list, each flight with a takeoff or landing icon, the next departure large, two landed flights dimmed with green icons, each flight's gate or arrival area at the end of its line, and a cancelled flight with an outlined badge">
+</picture>
 
 A stop's name, as the card's title or in its heading, only names it and opens nothing. With `combine` the name is
 every stop the list shows, once each, with their direction when they all have the same one. Two stops or more
@@ -159,8 +174,10 @@ out of the editor. Those left in the YAML are not read. Each has a fixed height 
 what they show, so the cards under it stay where they are, and `rows` and `height` are not read either.
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-light.png#gh-light-mode-only" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-dark.png#gh-dark-mode-only" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/compact-light.png" width="410" alt="The compact layout, two stops a row each, with the next departure's line, destination and countdown, the stop's name under the destination and the time after it under the countdown">
+</picture>
 </p>
 
 **`compact`** has the title row, unless the title is a space and there is no icon, then a row for each stop with its next departure's line, destination and countdown.
@@ -169,8 +186,10 @@ countdown the time of the departure after it. With `combine` it is one row with 
 that can't be shown keeps its row, which says why. It needs nine columns of a sections view at least.
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-light.png#gh-light-mode-only" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-dark.png#gh-dark-mode-only" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/line-light.png" width="410" alt="The line layout, one row with the soonest departure's destination and countdown, and the other stop's destination and countdown at its end">
+</picture>
 </p>
 
 **`line`** is always one row, with no title. It has the same icon as the other layouts. It shows the departure that leaves first of all the stops, its destination
@@ -198,10 +217,14 @@ The title and the subtitle keep to one line, cut short with an ellipsis when the
 tooltip. A stop's name in its heading wraps rather than being cut, unless the card is held. The stop's notices are
 always shown in full.
 
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-light.png#gh-light-mode-only" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-dark.png#gh-dark-mode-only" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-light.png#gh-light-mode-only" width="330" alt="The same bus stop with destination own_line, each destination on a line of its own under the departure's time and line">
-<img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-dark.png#gh-dark-mode-only" width="330" alt="The same bus stop with destination own_line, each destination on a line of its own under the departure's time and line">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-light.png" width="330" alt="A bus stop on a card at its narrowest, a whole section of 320 px, with every departure on one line">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/departures-card/main/docs/images/narrow-two-lines-light.png" width="330" alt="The same bus stop with destination own_line, each destination on a line of its own under the departure's time and line">
+</picture>
 
 The card's height follows its content, as long as nothing holds it, and in a sections view it always ends on a whole
 row.
@@ -333,6 +356,11 @@ the values. A file may name a region, such as `pt-br.json`. It is used for `pt-B
 language alone (`pt.json`), and then to English. Nothing else needs changing. The card finds the file by itself and
 uses it when Home Assistant is set to that language. A text left out falls back to English. Names, destinations and
 notices come from the integrations, in the language they were set up with.
+
+| Language | State      |
+| -------- | ---------- |
+| English  | Up to date |
+| Finnish  | Up to date |
 
 ## Development
 
