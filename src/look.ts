@@ -324,6 +324,93 @@ export function fitSegments(root: ParentNode): void {
 }
 
 /**
+ * A sliding switch, which turns one thing on and off, for a place where no row's own icon is its button. Green while on.
+ * Without a state to show it is disabled, as whatever it turns doesn't answer.
+ */
+export const lookSwitch = /* @__PURE__ */ (() => css`
+    .look-switch {
+        position: relative;
+        flex: none;
+        width: 36px;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--secondary-text-color) 30%, transparent);
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+
+    .look-switch::before {
+        content: "";
+        position: absolute;
+        top: 3px;
+        inset-inline-start: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--secondary-text-color);
+        transition:
+            inset-inline-start 0.2s ease,
+            background-color 0.2s ease;
+    }
+
+    /* A finger's worth of room around it, which takes none in the layout. */
+    .look-switch::after {
+        content: "";
+        position: absolute;
+        inset: -10px -6px;
+    }
+
+    .look-switch.on {
+        background: color-mix(in srgb, var(--success-color, #43a047) 35%, transparent);
+    }
+
+    .look-switch.on::before {
+        inset-inline-start: 19px;
+        background: var(--success-color, #43a047);
+    }
+
+    .look-switch:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+    .look-switch:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    @media (hover: hover) {
+        .look-switch:not(:disabled):hover::before {
+            background: var(--primary-text-color);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .look-switch,
+        .look-switch::before {
+            transition: none;
+        }
+    }
+`)();
+
+/** The switch itself, named for a screen reader and in its tooltip. `on` is undefined while the state isn't known. */
+export function slideSwitch(on: boolean | undefined, name: string, turn: () => void): TemplateResult {
+    return html`<button
+        type="button"
+        role="switch"
+        class="look-switch ${on ? "on" : ""}"
+        aria-checked=${on ? "true" : "false"}
+        aria-label=${name}
+        title=${name}
+        ?disabled=${on === undefined}
+        @click=${turn}
+    ></button>`;
+}
+
+/**
  * A card in one row of a sections view, 56 px whatever it says: `look-line` holds a `look-disc`, the `look-line-main`
  * text, the `look-line-rest` from `lineRest()` at its right, and optionally a button with its text in a
  * `look-line-label`. The main text has the first claim on the room. The rest is in words while they fit, then as icons
@@ -946,4 +1033,24 @@ export function placeDialog(dialog: HTMLElement, line: HTMLElement): void {
     const height = dialog.offsetHeight;
     const top = box.top + height <= window.innerHeight - DIALOG_EDGE_PX ? box.top : box.bottom - height;
     dialog.style.top = `${Math.max(top, DIALOG_EDGE_PX)}px`;
+}
+
+/** The dialogs whose last press began on their backdrop. */
+const pressedBeside = new WeakSet<HTMLDialogElement>();
+
+/**
+ * Closes a dialog on a click beside it. It takes both of the dialog's events, `@pointerdown` and `@click`, as the press
+ * has to begin beside it too: one that selects text in the dialog may end on the backdrop, and that is a click on the
+ * dialog as well. So is one on the dialog's own padding, which is why its box is asked.
+ */
+export function closeBeside(event: MouseEvent): void {
+    const dialog = event.currentTarget as HTMLDialogElement;
+    const { clientX: x, clientY: y } = event;
+    const box = dialog.getBoundingClientRect();
+    const beside = event.target === dialog && (x < box.left || x > box.right || y < box.top || y > box.bottom);
+    if (event.type === "pointerdown") {
+        pressedBeside[beside ? "add" : "delete"](dialog);
+    } else if (beside && pressedBeside.has(dialog)) {
+        dialog.close();
+    }
 }

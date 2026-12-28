@@ -176,6 +176,47 @@ describe("placeDialog", () => {
     });
 });
 
+describe("closeBeside", () => {
+    const [INSIDE, BESIDE] = [150, 500];
+
+    /** Whether a dialog 100 to 300 px from the left is open after a press at one place and its release at another. */
+    const openAfter = (from: number, to: number) => {
+        const dialog = document.createElement("dialog");
+        const field = dialog.appendChild(document.createElement("input"));
+        dialog.getBoundingClientRect = () => new DOMRect(100, 100, 200, 200);
+        dialog.addEventListener("pointerdown", look.closeBeside);
+        dialog.addEventListener("click", look.closeBeside);
+        document.body.append(dialog);
+        dialog.showModal();
+        const pressed = from === INSIDE ? field : dialog;
+        pressed.dispatchEvent(new PointerEvent("pointerdown", { clientX: from, clientY: 150, bubbles: true }));
+        // The browser gives the click to what the press and the release have in common.
+        const clicked = from === INSIDE && to === INSIDE ? field : dialog;
+        clicked.dispatchEvent(new MouseEvent("click", { clientX: to, clientY: 150, bubbles: true }));
+        dialog.remove();
+        return dialog.open;
+    };
+
+    it("closes on a click beside the dialog, and not on one in it", () => {
+        expect([openAfter(BESIDE, BESIDE), openAfter(INSIDE, INSIDE)]).toEqual([false, true]);
+    });
+
+    it("leaves the dialog open when a press begins or ends in it", () => {
+        expect([openAfter(INSIDE, BESIDE), openAfter(BESIDE, INSIDE)]).toEqual([true, true]);
+    });
+
+    it("leaves the dialog open on a click on its own padding", () => {
+        const dialog = document.createElement("dialog");
+        dialog.getBoundingClientRect = () => new DOMRect(100, 100, 200, 200);
+        dialog.showModal();
+        for (const type of ["pointerdown", "click"] as const) {
+            dialog.addEventListener(type, look.closeBeside);
+            dialog.dispatchEvent(new MouseEvent(type, { clientX: 105, clientY: 150 }));
+        }
+        expect(dialog.open).toBe(true);
+    });
+});
+
 describe("messages", () => {
     function drawn(template: ReturnType<typeof look.problem>) {
         const host = document.createElement("div");
@@ -304,5 +345,29 @@ describe("segments", () => {
         look.fitSegments(host);
         expect(shown()).toBe("look-segments");
         expect(all[0].title).toBe("");
+    });
+});
+
+describe("slideSwitch", () => {
+    const shown = (on: boolean | undefined, turn = () => {}) => {
+        const root = document.createElement("div");
+        render(look.slideSwitch(on, "Turn the fan on or off", turn), root);
+        return root.querySelector<HTMLButtonElement>(".look-switch")!;
+    };
+
+    it("says whether it is on, and turns", () => {
+        let turned = 0;
+        const button = shown(true, () => (turned += 1));
+        expect([button.getAttribute("aria-checked"), button.classList.contains("on"), button.disabled]).toEqual(["true", true, false]);
+        button.click();
+        expect(turned).toBe(1);
+        expect([shown(false).getAttribute("aria-checked"), shown(false).classList.contains("on")]).toEqual(["false", false]);
+    });
+
+    it("can't be turned while its state isn't known", () => {
+        let turned = 0;
+        const button = shown(undefined, () => (turned += 1));
+        button.click();
+        expect([button.disabled, turned]).toEqual([true, 0]);
     });
 });
