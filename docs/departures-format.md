@@ -89,9 +89,10 @@ as names, headsigns and notices, comes from the source in its own words.
 
 ### How the card shows times
 
-Less than a minute away is "now", less than an hour is minutes, and anything later is the clock time. A departure
-whose `estimated` time is more than a minute in the past is hidden, so a sensor that updates every minute doesn't
-show a bus that has already gone. Cancelled departures stay in the list unless the card is set to hide them. The stop's
+For the next departure, less than a minute away is "now", less than an hour is minutes, and anything later is the clock
+time. The later departures have their clock time. The card can be set to show the time left or the clock time for all of
+them. A departure whose `estimated` time is more than a minute in the past is hidden, so a sensor that updates every
+minute doesn't show a bus that has already gone. Cancelled departures stay in the list unless the card is set to hide them. The stop's
 `notices` are shown in full under its name, unless the card is set to put them behind a button or to hide them.
 
 ### How the card shows the rest

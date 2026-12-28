@@ -75,12 +75,17 @@ describe("visibleDepartures", () => {
 });
 
 describe("times", () => {
-    it("count down in whole minutes under an hour, and give way to the clock after", () => {
-        expect(minutesUntil(new Date(NOW + 30_000).toISOString(), NOW)).toBe(0);
-        expect(minutesUntil(new Date(NOW - 30_000).toISOString(), NOW)).toBe(0);
-        expect(minutesUntil(new Date(NOW + 11.9 * 60_000).toISOString(), NOW)).toBe(11);
-        expect(minutesUntil(new Date(NOW + 59.5 * 60_000).toISOString(), NOW)).toBe(59);
-        expect(minutesUntil(new Date(NOW + 60 * 60_000).toISOString(), NOW)).toBeNull();
+    it("count down in whole minutes, and give way to the clock from the minutes given", () => {
+        const until = (minutes: number, clockFrom: number) => minutesUntil(new Date(NOW + minutes * 60_000).toISOString(), NOW, clockFrom);
+        expect(until(0.5, 60)).toBe(0);
+        expect(until(-0.5, 60)).toBe(0);
+        expect(until(11.9, 60)).toBe(11);
+        expect(until(59.5, 60)).toBe(59);
+        expect(until(60, 60)).toBeNull();
+        expect(until(60, 1440)).toBe(60);
+        // The clock time from the start, for one just gone too.
+        expect(until(5, 0)).toBeNull();
+        expect(until(-0.5, 0)).toBeNull();
     });
 
     it("get their day when it isn't today, counted where they are shown", () => {

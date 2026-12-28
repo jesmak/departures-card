@@ -96,10 +96,10 @@ function isDeparture(value: unknown): value is Departure {
     );
 }
 
-/** How soon a departure leaves: "now" under a minute, minutes under an hour, otherwise null, for the clock time. */
-export function minutesUntil(estimated: string, now: number): number | null {
-    const minutes = Math.floor((Date.parse(estimated) - now) / 60_000);
-    return minutes < 60 ? Math.max(minutes, 0) : null;
+/** Whole minutes until a departure leaves, 0 for one just gone, or null from `clockFrom` minutes on, for the clock time. */
+export function minutesUntil(estimated: string, now: number, clockFrom: number): number | null {
+    const minutes = Math.max(0, Math.floor((Date.parse(estimated) - now) / 60_000));
+    return minutes < clockFrom ? minutes : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-/*! departures-card 3.0.0 | MIT License */
+/*! departures-card 3.1.0 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -711,13 +711,14 @@ var c4 = e5(class extends i5 {
 });
 
 // src/const.ts
-var CARD_VERSION = "3.0.0";
+var CARD_VERSION = "3.1.0";
 var DEPARTURES_VERSION = 1;
 var DEFAULT_DEPARTURES = 4;
 var GONE_AFTER_MS = 6e4;
 var ARRIVED_KEPT_MS = 30 * 6e4;
 var ARRIVED_ROWS = 2;
 var TICK_MS = 15e3;
+var CLOCK_FROM_MINUTES = { mixed: 60, relative: 24 * 60, clock: 0 };
 var MODE_ICONS = {
   bus: "mdi:bus",
   tram: "mdi:tram",
@@ -783,9 +784,9 @@ function isDeparture(value) {
   const departure = value;
   return typeof departure === "object" && departure !== null && typeof departure.id === "string" && departure.id !== "" && typeof departure.line === "string" && !Number.isNaN(Date.parse(departure.estimated)) && !Number.isNaN(Date.parse(departure.scheduled));
 }
-function minutesUntil(estimated, now) {
-  const minutes = Math.floor((Date.parse(estimated) - now) / 6e4);
-  return minutes < 60 ? Math.max(minutes, 0) : null;
+function minutesUntil(estimated, now, clockFrom) {
+  const minutes = Math.max(0, Math.floor((Date.parse(estimated) - now) / 6e4));
+  return minutes < clockFrom ? minutes : null;
 }
 function delayMinutes(departure) {
   if (!departure.realtime) {
@@ -870,6 +871,7 @@ var en_default = {
     invalid_layout: "Invalid layout. It must be full, compact or line.",
     invalid_destination: "Invalid destination. It must be same_line or own_line.",
     invalid_notices: "Invalid notices. It must be shown, button or hidden.",
+    invalid_time_display: "Invalid default_time_display. It must be mixed, relative or clock.",
     invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
     invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
     stops: "Stops",
@@ -883,6 +885,7 @@ var en_default = {
     away_one: "The data of one sensor is not available right now",
     no_departures: "No upcoming departures",
     now: "Now",
+    h: "h",
     min: "min",
     cancelled: "Cancelled",
     track: "Track",
@@ -939,7 +942,14 @@ var en_default = {
     destination_same_line: "On the same line",
     destination_own_line: "On a line of its own",
     combine: "Show as one list",
-    combine_helper: "Every stop's departures and arrivals in one list in time order"
+    combine_helper: "Every stop's departures and arrivals in one list in time order",
+    default_time_display: "Time display",
+    default_time_display_helper: "A departure a day or more away always has its day and clock time",
+    default_time_display_mixed: "Time left for the next one, clock time for the rest",
+    default_time_display_relative: "Time left",
+    default_time_display_clock: "Clock time",
+    tap_to_switch: "Switch the display by tapping a time",
+    tap_to_switch_helper: "The next tap goes back to the card's own display"
   }
 };
 
@@ -957,6 +967,7 @@ var fi_default = {
     invalid_layout: "Virheellinen asettelu (layout). Sen on oltava full, compact tai line.",
     invalid_destination: "Virheellinen m\xE4\xE4r\xE4np\xE4\xE4n paikka (destination). Sen on oltava same_line tai own_line.",
     invalid_notices: "Virheellinen tiedotteiden n\xE4ytt\xF6tapa (notices). Sen on oltava shown, button tai hidden.",
+    invalid_time_display: "Virheellinen aikojen n\xE4ytt\xF6tapa (default_time_display). Sen on oltava mixed, relative tai clock.",
     invalid_rows: "Virheellinen rivim\xE4\xE4r\xE4 (rows). Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
     invalid_height: "Virheellinen korkeus (height). Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
     stops: "Pys\xE4kit",
@@ -970,6 +981,7 @@ var fi_default = {
     away_one: "Yhden anturin tiedot eiv\xE4t ole juuri nyt saatavilla",
     no_departures: "Ei tulevia l\xE4ht\xF6j\xE4",
     now: "Nyt",
+    h: "h",
     min: "min",
     cancelled: "Peruttu",
     track: "Raide",
@@ -1026,7 +1038,14 @@ var fi_default = {
     destination_same_line: "Samalla rivill\xE4",
     destination_own_line: "Omalla rivill\xE4\xE4n",
     combine: "N\xE4yt\xE4 yhten\xE4 listana",
-    combine_helper: "Kaikkien pys\xE4kkien l\xE4hd\xF6t ja saapumiset yhdess\xE4 listassa aikaj\xE4rjestyksess\xE4"
+    combine_helper: "Kaikkien pys\xE4kkien l\xE4hd\xF6t ja saapumiset yhdess\xE4 listassa aikaj\xE4rjestyksess\xE4",
+    default_time_display: "Aikojen n\xE4ytt\xF6tapa",
+    default_time_display_helper: "Vuorokauden p\xE4\xE4st\xE4 tai my\xF6hemmin l\xE4hteville n\xE4ytet\xE4\xE4n aina p\xE4iv\xE4 ja kellonaika",
+    default_time_display_mixed: "Seuraavaan j\xE4ljell\xE4 oleva aika, muille kellonaika",
+    default_time_display_relative: "J\xE4ljell\xE4 oleva aika",
+    default_time_display_clock: "Kellonaika",
+    tap_to_switch: "Vaihda n\xE4ytt\xF6tapaa aikaa napauttamalla",
+    tap_to_switch_helper: "Seuraava napautus palauttaa kortin oman n\xE4ytt\xF6tavan"
   }
 };
 
@@ -1072,6 +1091,7 @@ function iconModeOf(config) {
 var LAYOUTS = ["full", "compact", "line"];
 var DESTINATIONS = ["same_line", "own_line"];
 var NOTICE_MODES = ["shown", "button", "hidden"];
+var TIME_DISPLAYS = ["mixed", "relative", "clock"];
 
 // src/editor.ts
 var DEFAULTS = {
@@ -1081,7 +1101,9 @@ var DEFAULTS = {
   show_cancelled: true,
   notices: "shown",
   destination: "same_line",
-  combine: false
+  combine: false,
+  default_time_display: TIME_DISPLAYS[0],
+  tap_to_switch: false
 };
 var FULL_ONLY = ["departures", "destination", "show_cancelled", "notices"];
 function stopsSchema(hass, text, layout, customIcon) {
@@ -1118,7 +1140,9 @@ function optionsSchema(text, layout) {
     dropdown("destination", DESTINATIONS, text),
     { name: "show_cancelled", selector: { boolean: {} } },
     dropdown("notices", NOTICE_MODES, text),
-    { name: "combine", selector: { boolean: {} } }
+    { name: "combine", selector: { boolean: {} } },
+    dropdown("default_time_display", TIME_DISPLAYS, text),
+    { name: "tap_to_switch", selector: { boolean: {} } }
   ];
   return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name));
 }
@@ -2165,6 +2189,9 @@ var DeparturesCard = class extends i4 {
     if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
       throw new Error(translate(browserLanguage(), "common.invalid_notices"));
     }
+    if (config.default_time_display != null && !TIME_DISPLAYS.includes(config.default_time_display)) {
+      throw new Error(translate(browserLanguage(), "common.invalid_time_display"));
+    }
     const full = (config.layout ?? "full") === "full";
     if (full && !validRows(config, MIN_ROWS)) {
       throw new Error(translate(browserLanguage(), "common.invalid_rows").replace("{min}", String(MIN_ROWS)));
@@ -2172,6 +2199,7 @@ var DeparturesCard = class extends i4 {
     if (full && !validHeight(config, MIN_ROWS)) {
       throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
     }
+    this.switched = void 0;
     this.config = { ...config, entities };
   }
   /** One list only from two different sensors or more: one sensor given twice has nothing to merge. */
@@ -2677,12 +2705,10 @@ var DeparturesCard = class extends i4 {
    * its popup, as a later departure's is.
    */
   next(departure, key, mixed) {
-    const countdown = this.countdown(departure);
     const beside = this.config?.destination === "own_line";
     return b2`
             <button class="next" @click=${(event) => this.showDetails(key, event.currentTarget)}>
-                <span class="countdown">${countdown}</span>
-                ${this.badge(departure, "large")}
+                ${this.countdown(departure, "countdown")} ${this.badge(departure, "large")}
                 <span class="next-text">
                     <span class="headsign" title=${departure.headsign ?? A}
                         >${this.destination(departure, true, mixed, !beside)}</span
@@ -2708,7 +2734,7 @@ var DeparturesCard = class extends i4 {
                 @click=${(event) => this.showDetails(key, event.currentTarget)}
             >
                 ${this.end(departure)}
-                <span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>
+                ${cancelled || arrived ? b2`<span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>` : this.laterTime(departure, "time")}
                 ${this.badge(departure, "small")} ${beside ? this.statusIcon(departure, mixed, mixed) : A}
                 <span class="headsign" title=${departure.headsign ?? A}>${this.destination(departure, mixed, mixed, !beside)}</span>
             </button>
@@ -2923,8 +2949,7 @@ var DeparturesCard = class extends i4 {
             </span>
             ${this.alert(stop.troubles)}
             <span class="c-when">
-                <span class="c-count">${this.countdown(next)}</span>
-                <span class="c-then">${then ? b2`${this.text("common.then")} ${this.when(then.estimated)}` : A}</span>
+                ${this.countdown(next, "c-count")} ${then ? this.laterTime(then, "c-then", true) : b2`<span class="c-then"></span>`}
             </span>
         </button>`;
   }
@@ -2949,15 +2974,15 @@ var DeparturesCard = class extends i4 {
     }
     const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next);
     const parts = others.length ? others.map((other) => ({
-      long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
-      short: this.countdownText(other),
+      long: `${other.headsign ?? ""} ${this.timeText(other)}`.trim(),
+      short: this.timeText(other),
       icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other
-    })) : then ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }] : [];
+    })) : then ? [{ long: `${this.text("common.then")} ${this.timeText(then, true)}` }] : [];
     return b2`<ha-card class="line">
             <button class="l-row look-line ${fit}" @click=${(event) => this.showDetails(key, event.currentTarget)}>
                 ${this.headerIcon(next)}
                 <span class="look-line-main" title=${next.headsign ?? A}>${next.headsign ?? ""}</span>
-                <span class="l-count">${this.countdownText(next)}</span>
+                ${this.timeSpan("l-count", this.timeText(next), this.minutesLeft(next) !== null)}
                 ${lineRest([...alerts, ...parts], this.lineFit)}
             </button>
         </ha-card>`;
@@ -3003,14 +3028,62 @@ var DeparturesCard = class extends i4 {
     return `${this.troubleText(trouble)}
 ${trouble.ids.join(", ")}`;
   }
-  /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
-  countdown(departure) {
-    const minutes = minutesUntil(departure.estimated, Date.now());
-    return minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : b2`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+  /** The minutes until a departure as the card's times are now shown, or null where that is its clock time. */
+  minutesLeft(departure, later = false) {
+    const display = this.switched ?? this.config?.default_time_display ?? "mixed";
+    return minutesUntil(departure.estimated, Date.now(), CLOCK_FROM_MINUTES[later && display === "mixed" ? "clock" : display]);
   }
-  countdownText(departure) {
-    const minutes = minutesUntil(departure.estimated, Date.now());
-    return minutes === null ? this.whenText(departure.estimated) : minutes < 1 ? this.text("common.now") : `${minutes} ${this.text("common.min")}`;
+  /** Minutes as hours and minutes, each with its unit, and without the one that is 0. */
+  hoursAndMinutes(minutes) {
+    const parts = [
+      [Math.floor(minutes / 60), this.text("common.h")],
+      [minutes % 60, this.text("common.min")]
+    ];
+    return parts.filter(([amount]) => amount > 0);
+  }
+  /** The time left in words, "now" under a minute, in lower case when it is `afterThen`. */
+  leftText(minutes, afterThen = false) {
+    const parts = this.hoursAndMinutes(minutes).map(([amount, unit]) => `${amount} ${unit}`);
+    const now = this.text("common.now");
+    return parts.join(" ") || (afterThen ? now.toLocaleLowerCase(this.language()) : now);
+  }
+  /** The next departure's time, large, with the units of the time left small. */
+  countdown(departure, className) {
+    const minutes = this.minutesLeft(departure);
+    const time = minutes === null ? this.when(departure.estimated) : minutes < 1 ? this.text("common.now") : this.hoursAndMinutes(minutes).map(
+      ([amount, unit], index) => b2`${index ? " " : ""}${amount}<span class="unit"> ${unit}</span>`
+    );
+    return this.timeSpan(className, time, minutes !== null);
+  }
+  /** A later departure's time, on its own row or `afterThen`. */
+  laterTime(departure, className, afterThen = false) {
+    const minutes = this.minutesLeft(departure, true);
+    const time = minutes === null ? this.when(departure.estimated) : this.leftText(minutes, afterThen);
+    return this.timeSpan(className, b2`${afterThen ? `${this.text("common.then")} ` : ""}${time}`, minutes !== null);
+  }
+  /** A next departure's time as text, or a later one's `afterThen`. */
+  timeText(departure, afterThen = false) {
+    const minutes = this.minutesLeft(departure, afterThen);
+    return minutes === null ? this.whenText(departure.estimated) : this.leftText(minutes, afterThen);
+  }
+  /**
+   * A time, which with `tap_to_switch` switches the card's times when tapped. It stays a part of its line's button and
+   * takes the click before it, so everywhere else on the line, and from the keyboard, the popup opens.
+   */
+  timeSpan(className, time, showsLeft) {
+    if (!this.config?.tap_to_switch) {
+      return b2`<span class=${className}>${time}</span>`;
+    }
+    const switchTimes = (event) => {
+      event.stopPropagation();
+      this.switched = this.switched ? void 0 : this.oppositeOf(showsLeft);
+    };
+    return b2`<span class="${className} switches" @click=${switchTimes}>${time}</span>`;
+  }
+  /** What a tap switches the card's own times to. In `mixed`, which has both, the opposite of the time tapped. */
+  oppositeOf(showsLeft) {
+    const own = this.config?.default_time_display ?? "mixed";
+    return own === "relative" || own === "mixed" && showsLeft ? "clock" : "relative";
   }
   whenText(time) {
     const day = dayLabel(time, Date.now(), this.language(), this.timeZone());
@@ -3699,6 +3772,43 @@ ${trouble.ids.join(", ")}`;
                     white-space: nowrap;
                 }
 
+                /* A time that switches the card's times takes a tap a little past its text, as it is small on its own. */
+                .switches {
+                    position: relative;
+                }
+
+                .switches::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0 -5px;
+                }
+
+                .row .switches::after {
+                    inset-block: -6px;
+                }
+
+                .c-then.switches {
+                    overflow: visible;
+                }
+
+                /* It answers the pointer in place of its line, whose popup it doesn't open. */
+                @media (hover: hover) {
+                    .switches:hover {
+                        text-decoration: underline;
+                        text-decoration-thickness: 1px;
+                        text-underline-offset: 3px;
+                    }
+
+                    .c-then.switches:hover {
+                        color: var(--primary-text-color);
+                    }
+
+                    :is(.next, .row, .c-row):has(.switches:hover)::before,
+                    .l-row:has(.switches:hover) {
+                        background: none;
+                    }
+                }
+
                 /* The day in front of a time that isn't today: quieter than the time, but there. Its own line height, so the
                    smaller text doesn't make its row taller. */
                 .day {
@@ -3991,6 +4101,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "subBelow", 2);
+__decorateClass([
+  r5()
+], DeparturesCard.prototype, "switched", 2);
 __decorateClass([
   r5()
 ], DeparturesCard.prototype, "open", 2);

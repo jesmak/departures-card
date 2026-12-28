@@ -11,6 +11,7 @@
         "invalid_layout": "Invalid layout. It must be full, compact or line.",
         "invalid_destination": "Invalid destination. It must be same_line or own_line.",
         "invalid_notices": "Invalid notices. It must be shown, button or hidden.",
+        "invalid_time_display": "Invalid default_time_display. It must be mixed, relative or clock.",
         "invalid_rows": "Invalid rows. It must be a whole number of at least {min}.",
         "invalid_height": "Invalid height. It must be a number of pixels, at least {min}.",
         "stops": "Stops",
@@ -24,6 +25,7 @@
         "away_one": "The data of one sensor is not available right now",
         "no_departures": "No upcoming departures",
         "now": "Now",
+        "h": "h",
         "min": "min",
         "cancelled": "Cancelled",
         "track": "Track",
@@ -80,6 +82,13 @@
         "destination_same_line": "On the same line",
         "destination_own_line": "On a line of its own",
         "combine": "Show as one list",
-        "combine_helper": "Every stop's departures and arrivals in one list in time order"
+        "combine_helper": "Every stop's departures and arrivals in one list in time order",
+        "default_time_display": "Time display",
+        "default_time_display_helper": "A departure a day or more away always has its day and clock time",
+        "default_time_display_mixed": "Time left for the next one, clock time for the rest",
+        "default_time_display_relative": "Time left",
+        "default_time_display_clock": "Clock time",
+        "tap_to_switch": "Switch the display by tapping a time",
+        "tap_to_switch_helper": "The next tap goes back to the card's own display"
     }
 }

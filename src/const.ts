@@ -1,3 +1,5 @@
+import type { TimeDisplay } from "./types";
+
 /** Replaced at build time with the version in package.json. */
 declare const __CARD_VERSION__: string;
 
@@ -19,6 +21,9 @@ export const ARRIVED_ROWS = 2;
 
 /** How often the countdowns are redrawn, between the sensor's own updates. */
 export const TICK_MS = 15_000;
+
+/** From how many minutes away a departure has its clock time instead of the time left. */
+export const CLOCK_FROM_MINUTES: Record<TimeDisplay, number> = { mixed: 60, relative: 24 * 60, clock: 0 };
 
 /** The badge's icon per mode, for a line that has no name to show. */
 export const MODE_ICONS: Record<string, string> = {

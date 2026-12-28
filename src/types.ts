@@ -29,6 +29,10 @@ export interface DeparturesCardConfig extends LovelaceCardConfig, SizeConfig {
     departures?: number;
     /** Cancelled departures stay in the list, struck through, unless this is false. */
     show_cancelled?: boolean;
+    /** Which times the card shows until one is tapped. */
+    default_time_display?: TimeDisplay;
+    /** A tap on a time switches the card's times between the time left and the clock time. */
+    tap_to_switch?: boolean;
     /** The stop's notices, such as track works: in full under its name, behind a button at its end, or not at all. */
     notices?: NoticeMode;
     /** The whole card, its stops' next departures a row each, or a single row with the soonest departure. */
@@ -49,6 +53,10 @@ type Destination = (typeof DESTINATIONS)[number];
 
 export const NOTICE_MODES = ["shown", "button", "hidden"] as const;
 export type NoticeMode = (typeof NOTICE_MODES)[number];
+
+/** `mixed` is the time left for the next departure and the clock time for the later ones. */
+export const TIME_DISPLAYS = ["mixed", "relative", "clock"] as const;
+export type TimeDisplay = (typeof TIME_DISPLAYS)[number];
 
 /** Which way a sensor's list goes. A sensor that doesn't say is departures. */
 export type Direction = "departures" | "arrivals";

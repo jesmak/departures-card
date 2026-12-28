@@ -637,6 +637,9 @@ describe("departures-card", () => {
             translate(browserLanguage(), "common.invalid_destination"),
         );
         expect(() => element.setConfig(config({ notices: true }))).toThrow(translate(browserLanguage(), "common.invalid_notices"));
+        expect(() => element.setConfig(config({ default_time_display: "actual" }))).toThrow(
+            translate(browserLanguage(), "common.invalid_time_display"),
+        );
         expect(() => element.setConfig(config({ title: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_title"));
         expect(() => element.setConfig(config({ icon: 5 }))).toThrow(translate(browserLanguage(), "common.invalid_icon"));
         expect(() => element.setConfig(config({ icon_mode: "own" }))).toThrow(translate(browserLanguage(), "common.invalid_icon_mode"));
@@ -1273,6 +1276,125 @@ describe("a departure's popup", () => {
         element.shadowRoot!.querySelector<HTMLElement>(".row")!.click();
         await element.updateComplete;
         expect(element.shadowRoot!.querySelector(".details")).toBeNull();
+    });
+});
+
+describe("the time displays", () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.innerHTML = "";
+    });
+
+    // NOW is Sunday 16.52 in Helsinki.
+    const state = () =>
+        hass({
+            "sensor.kauppatori": [
+                departure("a", 4),
+                departure("b", 25, { cancelled: true }),
+                departure("c", 47),
+                departure("d", 119),
+                departure("e", 120),
+                departure("f", 24 * 60),
+            ],
+        });
+    const full = { departures: 6 };
+    const times = (element: DeparturesCard) =>
+        [...element.shadowRoot!.querySelectorAll(".countdown, .time, .c-count, .c-then, .l-count, .look-rest-long")].map(text);
+    const tap = async (element: DeparturesCard, selector: string, index = 0) => {
+        element.shadowRoot!.querySelectorAll<HTMLElement>(selector)[index].click();
+        await element.updateComplete;
+        return times(element);
+    };
+
+    const MIXED = ["4 min", "17.17", "17.39", "18.51", "18.52", "ma 16.52"];
+    const RELATIVE = ["4 min", "17.17", "47 min", "1 h 59 min", "2 h", "ma 16.52"];
+    const CLOCK = ["16.56", "17.17", "17.39", "18.51", "18.52", "ma 16.52"];
+
+    it("shows the time left, the clock time or both, and a cancelled one's clock time in all", async () => {
+        expect(times(await card(state(), full))).toEqual(MIXED);
+        expect(times(await card(state(), { ...full, default_time_display: "mixed" }))).toEqual(MIXED);
+        expect(times(await card(state(), { ...full, default_time_display: "relative" }))).toEqual(RELATIVE);
+        expect(times(await card(state(), { ...full, default_time_display: "clock" }))).toEqual(CLOCK);
+    });
+
+    it("keeps the clock time of an arrival that has come in", async () => {
+        const arrivals = hass({ "sensor.kauppatori": [departure("a", -6, { arrived: true }), departure("b", 9), departure("c", 30)] });
+        arrivals.states["sensor.kauppatori"]!.attributes.direction = "arrivals";
+        const element = await card(arrivals, { default_time_display: "relative" });
+        expect(times(element)).toEqual(["9 min", "16.46", "30 min"]);
+    });
+
+    it("goes past an hour for the next departure only with the time left for all", async () => {
+        const late = hass({ "sensor.kauppatori": [departure("a", 347)] });
+        expect(times(await card(late, {}))).toEqual(["22.39"]);
+        expect(times(await card(late, { default_time_display: "relative" }))).toEqual(["5 h 47 min"]);
+    });
+
+    it("switches from mixed to the opposite of the time tapped, and back with the next tap", async () => {
+        const element = await card(state(), { ...full, tap_to_switch: true });
+        expect(times(element)).toEqual(MIXED);
+        expect(await tap(element, ".time.switches"), "a clock time").toEqual(RELATIVE);
+        expect(await tap(element, ".countdown"), "whichever is tapped").toEqual(MIXED);
+        expect(await tap(element, ".countdown"), "the time left").toEqual(CLOCK);
+        expect(await tap(element, ".time.switches")).toEqual(MIXED);
+        expect(element.shadowRoot!.querySelector(".details .details-title")).toBeNull();
+    });
+
+    it("goes back to the card's own times when its config changes", async () => {
+        const element = await card(state(), { ...full, tap_to_switch: true });
+        expect(await tap(element, ".countdown")).toEqual(CLOCK);
+        element.setConfig({ type: "custom:departures-card", entities: ["sensor.kauppatori"], ...full, tap_to_switch: true });
+        await element.updateComplete;
+        expect(times(element)).toEqual(MIXED);
+    });
+
+    it("says now in lower case after then, and with a capital on its own", async () => {
+        const both = () => hass({ "sensor.kauppatori": [departure("a", 0.2), departure("b", 0.5)] });
+        const relative = (config: Partial<DeparturesCardConfig>) => card(both(), { default_time_display: "relative", ...config });
+        expect(times(await relative({}))).toEqual(["Nyt", "Nyt"]);
+        expect(times(await relative({ layout: "compact" }))).toEqual(["Nyt", "sitten nyt"]);
+        expect(times(await relative({ layout: "line" }))).toEqual(["Nyt", "sitten nyt"]);
+    });
+
+    it("switches between the time left and the clock time for all, whatever the time tapped shows", async () => {
+        const relative = await card(state(), { ...full, default_time_display: "relative", tap_to_switch: true });
+        // A day away, so it shows its clock time already.
+        expect(await tap(relative, ".time.switches", 3)).toEqual(CLOCK);
+        expect(await tap(relative, ".time.switches", 3)).toEqual(RELATIVE);
+        const clock = await card(state(), { ...full, default_time_display: "clock", tap_to_switch: true });
+        expect(await tap(clock, ".countdown")).toEqual(RELATIVE);
+        expect(await tap(clock, ".countdown")).toEqual(CLOCK);
+    });
+
+    it("switches in compact and in line", async () => {
+        const compact = await card(state(), { layout: "compact", tap_to_switch: true });
+        expect(times(compact)).toEqual(["4 min", "sitten 17.39"]);
+        expect(await tap(compact, ".c-then")).toEqual(["4 min", "sitten 47 min"]);
+        expect(await tap(compact, ".c-then")).toEqual(["4 min", "sitten 17.39"]);
+        expect(await tap(compact, ".c-count")).toEqual(["16.56", "sitten 17.39"]);
+        const line = await card(state(), { layout: "line", tap_to_switch: true });
+        expect(times(line)).toEqual(["4 min", "sitten 17.39"]);
+        expect(await tap(line, ".l-count")).toEqual(["16.56", "sitten 17.39"]);
+        expect(await tap(line, ".l-count")).toEqual(["4 min", "sitten 17.39"]);
+    });
+
+    it("opens the popup from a time without the option, and with it from a time that doesn't switch and the rest of the line", async () => {
+        const opens = async (config: Partial<DeparturesCardConfig>, selector: string) => {
+            const element = await card(state(), { ...full, ...config });
+            const before = times(element);
+            expect(await tap(element, selector), selector).toEqual(before);
+            return element.shadowRoot!.querySelector(".details .details-title") !== null;
+        };
+        expect(await opens({}, ".row:not(.cancelled) .time")).toBe(true);
+        expect(await opens({}, ".countdown")).toBe(true);
+        expect(await opens({ tap_to_switch: true }, ".row.cancelled .time")).toBe(true);
+        expect(await opens({ tap_to_switch: true }, ".row:not(.cancelled) .headsign")).toBe(true);
+        // A key press clicks the button itself.
+        expect(await opens({ tap_to_switch: true }, ".next")).toBe(true);
     });
 });
 

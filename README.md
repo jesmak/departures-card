@@ -55,19 +55,21 @@ you make one, give its repository the topic too. A template entity can write the
 
 Every option can be set in the card's visual editor, except the three [set in YAML only](#options-set-in-yaml-only).
 
-| Name             | Type    | Description                                                                                                                                                                                                                                                                    | Default                                   |
-| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| `type`           | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required                                  |
-| `entities`       | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required                                  |
-| `layout`         | string  | `full`, `compact` or `line` ([Layouts](#layouts))                                                                                                                                                                                                                              | `full`                                    |
-| `title`          | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |                                           |
-| `icon_mode`      | string  | `auto` is the vehicle type of the departure that leaves first. `custom` is `icon`, and no icon without one. On a card without a title the icon stands alone in the header                                                                                                      | `custom` with an `icon`, otherwise `auto` |
-| `icon`           | string  | An icon of your own, such as `mdi:bus`, with `icon_mode: custom`                                                                                                                                                                                                               |                                           |
-| `departures`     | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`                                       |
-| `destination`    | string  | Where a departure's destination goes. `same_line` keeps the departure to one line, its destination cut short when it doesn't fit. `own_line` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                 | `same_line`                               |
-| `show_cancelled` | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`                                    |
-| `notices`        | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`                                   |
-| `combine`        | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`                                   |
+| Name                   | Type    | Description                                                                                                                                                                                                                                                                    | Default                                   |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `type`                 | string  | `custom:departures-card`                                                                                                                                                                                                                                                       | required                                  |
+| `entities`             | list    | Departures sensors, each shown as a section or all as one list with `combine`, as an entity id or one with its heading                                                                                                                                                         | required                                  |
+| `layout`               | string  | `full`, `compact` or `line` ([Layouts](#layouts))                                                                                                                                                                                                                              | `full`                                    |
+| `title`                | string  | The card's title. Left out, the stop's name for one stop or one list, with its subtitle beside it, and "Stops" in the viewer's language for two stops or more. A title of its own puts the stop's heading under it. Set to a space, or empty (`""`) in YAML, the card has none |                                           |
+| `icon_mode`            | string  | `auto` is the vehicle type of the departure that leaves first. `custom` is `icon`, and no icon without one. On a card without a title the icon stands alone in the header                                                                                                      | `custom` with an `icon`, otherwise `auto` |
+| `icon`                 | string  | An icon of your own, such as `mdi:bus`, with `icon_mode: custom`                                                                                                                                                                                                               |                                           |
+| `departures`           | number  | How many departures each stop shows, or the whole list with `combine`, the large one, cancelled ones and up to two arrivals that are over included                                                                                                                             | `4`                                       |
+| `destination`          | string  | Where a departure's destination goes. `same_line` keeps the departure to one line, its destination cut short when it doesn't fit. `own_line` puts the destination on a line of its own under the rest, the width of the card ([Sizes](#sizes))                                 | `same_line`                               |
+| `show_cancelled`       | boolean | Show cancelled departures, struck through                                                                                                                                                                                                                                      | `true`                                    |
+| `notices`              | string  | How the stop's own notices, such as track works, are shown. `shown` puts each in full under the stop's name, `button` puts them behind a button at the end of its name, which opens them in a popup, and `hidden` leaves them out                                              | `shown`                                   |
+| `combine`              | boolean | Show every stop's departures and arrivals as one list by time, not a section each                                                                                                                                                                                              | `false`                                   |
+| `default_time_display` | string  | Which times the card shows. `mixed` is the time left for the next departure and the clock time for the later ones, `relative` the time left for all of them and `clock` the clock time for all of them ([What it shows](#what-it-shows))                                       | `mixed`                                   |
+| `tap_to_switch`        | boolean | Switch the times between the time left and the clock time by tapping one. The next tap goes back to `default_time_display`                                                                                                                                                     | `false`                                   |
 
 Each item of `entities` is an entity id, or an object with these keys:
 
@@ -89,9 +91,16 @@ These are for a dashboard fitted by hand, such as a wall display. The visual edi
 
 ## What it shows
 
-- **How soon it leaves:** "now" under a minute, minutes under an hour, and the clock time after that. A time that
-  isn't today has its weekday in front ("Mon 06:15"), and one a week or more away its date. The countdown runs on
-  between the sensor's updates, and a departure more than a minute gone is hidden.
+- **How soon it leaves:** for the next departure "now" under a minute, minutes under an hour, and the clock time after
+  that. The later ones have their clock time. A time that isn't today has its weekday in front ("Mon 06:15"), and one a
+  week or more away its date. The countdown runs on between the sensor's updates, and a departure more than a minute
+  gone is hidden.
+- **The time left or the clock time for all of them:** with `default_time_display: relative` the later departures have
+  the time left too, and it goes on past an hour ("1 h 59 min"), up to a day. With `clock` the next departure has its
+  clock time as well. A cancelled departure and an arrival that has come in always have their clock time.
+- **Switching with a tap:** with `tap_to_switch: true` a tap on a time switches every time on the card, and the next
+  tap switches them back. In `mixed`, which has both, they all become the opposite of the one tapped. A tap anywhere
+  else on the line still opens the popup, as does the keyboard.
 - **Live times:** the large departure has a live icon when it is tracked in real time, and says "On time" when its
   estimate is its timetable time. A departure that is late or early shows its estimate, with the difference in minutes
   at the end of its line.
@@ -169,7 +178,8 @@ and its countdown, which is never cut. The other stops' next departures are at i
 the time of the departure after it. Where the words don't fit, the other stops become their mode's icon and countdown,
 and on the narrowest card they are left out. It needs six columns at least.
 
-In both, a tap on a departure opens its popup, as in `full`.
+In both, a tap on a departure opens its popup, as in `full`. With `tap_to_switch: true` a tap on `compact`'s times or
+`line`'s large time switches the times instead.
 
 ## Sizes
 

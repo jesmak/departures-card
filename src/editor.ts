@@ -1,7 +1,7 @@
 /**
  * The card's visual editor, one column: the layout, the title, the icon, the stops with their headings, how many departures each
- * shows, where the destination goes, cancelled ones, notices and whether the stops are one list, each where the layout
- * reads it. Its `rows`, `height` and `hide_scrollbar` are
+ * shows, where the destination goes, cancelled ones, notices, whether the stops are one list, and which times are shown and
+ * whether a tap switches them, each where the layout reads it. Its `rows`, `height` and `hide_scrollbar` are
  * set in YAML only, as a sections view's layout tab sets the card's height, as on the other list cards.
  */
 import { LitElement, html, nothing } from "lit";
@@ -13,7 +13,7 @@ import { departuresSensors, sectionsOf } from "./departures";
 import { dropdown, editorHelperStyle, helperOf, layoutField } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
-import { DESTINATIONS, ICON_MODES, LAYOUTS, NOTICE_MODES, iconModeOf } from "./types";
+import { DESTINATIONS, ICON_MODES, LAYOUTS, NOTICE_MODES, TIME_DISPLAYS, iconModeOf } from "./types";
 import type { DeparturesCardConfig, Layout, SectionConfig } from "./types";
 
 interface SchemaEntry {
@@ -28,6 +28,8 @@ const DEFAULTS: Record<string, unknown> = {
     notices: "shown",
     destination: "same_line",
     combine: false,
+    default_time_display: TIME_DISPLAYS[0],
+    tap_to_switch: false,
 };
 
 /**
@@ -77,6 +79,8 @@ function optionsSchema(text: (key: string) => string, layout: Layout) {
         { name: "show_cancelled", selector: { boolean: {} } },
         dropdown("notices", NOTICE_MODES, text),
         { name: "combine", selector: { boolean: {} } },
+        dropdown("default_time_display", TIME_DISPLAYS, text),
+        { name: "tap_to_switch", selector: { boolean: {} } },
     ];
     return layout === "full" ? schema : schema.filter((entry) => !FULL_ONLY.includes(entry.name as string));
 }

@@ -11,7 +11,7 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 
-import { CARD_VERSION, DEFAULT_DEPARTURES, MODE_ICONS, TICK_MS } from "./const";
+import { CARD_VERSION, CLOCK_FROM_MINUTES, DEFAULT_DEPARTURES, MODE_ICONS, TICK_MS } from "./const";
 import {
     badgeColors,
     clock,
@@ -34,8 +34,8 @@ import { MIN_COLUMNS, compactRows, layoutStyles, rowsPx, soonest } from "./layou
 import { idsInfo, lineRest, lookHeader, lookLine, lookMessage, lookScroll, markBar, measureLine, nothingToShow, problem } from "./look";
 import type { LineFit, LinePart } from "./look";
 import { browserLanguage, translate } from "./localize/localize";
-import { DESTINATIONS, ICON_MODES, LAYOUTS, NOTICE_MODES, iconModeOf } from "./types";
-import type { Departure, DeparturesCardConfig, Layout, NoticeMode, SectionConfig, ShownDeparture } from "./types";
+import { DESTINATIONS, ICON_MODES, LAYOUTS, NOTICE_MODES, TIME_DISPLAYS, iconModeOf } from "./types";
+import type { Departure, DeparturesCardConfig, Layout, NoticeMode, SectionConfig, ShownDeparture, TimeDisplay } from "./types";
 
 /**
  * The least rows the card can be held to: its title and the next departure, at the narrowest its columns give, with the
@@ -166,6 +166,9 @@ export class DeparturesCard extends LitElement {
     /** Compact's subtitle under the destination, as the header row can't fit it beside a long name. */
     @state() private subBelow = false;
 
+    /** The times a tap switched to, until the next tap goes back to the card's own. */
+    @state() private switched?: TimeDisplay;
+
     /** The departure whose details are open in the popup, by its key. */
     @state() private open?: string;
 
@@ -237,6 +240,9 @@ export class DeparturesCard extends LitElement {
         if (config.notices != null && !NOTICE_MODES.includes(config.notices)) {
             throw new Error(translate(browserLanguage(), "common.invalid_notices"));
         }
+        if (config.default_time_display != null && !TIME_DISPLAYS.includes(config.default_time_display)) {
+            throw new Error(translate(browserLanguage(), "common.invalid_time_display"));
+        }
         // Compact and line have heights of their own and don't read these, so a value left for going back isn't refused.
         const full = (config.layout ?? "full") === "full";
         if (full && !validRows(config, MIN_ROWS)) {
@@ -245,6 +251,7 @@ export class DeparturesCard extends LitElement {
         if (full && !validHeight(config, MIN_ROWS)) {
             throw new Error(translate(browserLanguage(), "common.invalid_height").replace("{min}", String(rowsHeight(MIN_ROWS))));
         }
+        this.switched = undefined;
         this.config = { ...config, entities };
     }
 
@@ -847,12 +854,10 @@ export class DeparturesCard extends LitElement {
      * its popup, as a later departure's is.
      */
     private next(departure: ShownDeparture, key: string, mixed: boolean): TemplateResult {
-        const countdown = this.countdown(departure);
         const beside = this.config?.destination === "own_line";
         return html`
             <button class="next" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
-                <span class="countdown">${countdown}</span>
-                ${this.badge(departure, "large")}
+                ${this.countdown(departure, "countdown")} ${this.badge(departure, "large")}
                 <span class="next-text">
                     <span class="headsign" title=${departure.headsign ?? nothing}
                         >${this.destination(departure, true, mixed, !beside)}</span
@@ -879,7 +884,11 @@ export class DeparturesCard extends LitElement {
                 @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}
             >
                 ${this.end(departure)}
-                <span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>
+                ${
+                    cancelled || arrived
+                        ? html`<span class="time">${this.when(cancelled ? departure.scheduled : departure.estimated, cancelled)}</span>`
+                        : this.laterTime(departure, "time")
+                }
                 ${this.badge(departure, "small")} ${beside ? this.statusIcon(departure, mixed, mixed) : nothing}
                 <span class="headsign" title=${departure.headsign ?? nothing}>${this.destination(departure, mixed, mixed, !beside)}</span>
             </button>
@@ -1143,8 +1152,7 @@ export class DeparturesCard extends LitElement {
             </span>
             ${this.alert(stop.troubles)}
             <span class="c-when">
-                <span class="c-count">${this.countdown(next)}</span>
-                <span class="c-then">${then ? html`${this.text("common.then")} ${this.when(then.estimated)}` : nothing}</span>
+                ${this.countdown(next, "c-count")} ${then ? this.laterTime(then, "c-then", true) : html`<span class="c-then"></span>`}
             </span>
         </button>`;
     }
@@ -1172,18 +1180,18 @@ export class DeparturesCard extends LitElement {
         const others = picks.filter((pick, index) => index !== first && pick.next).map((pick) => pick.next!);
         const parts: LinePart[] = others.length
             ? others.map((other) => ({
-                  long: `${other.headsign ?? ""} ${this.countdownText(other)}`.trim(),
-                  short: this.countdownText(other),
+                  long: `${other.headsign ?? ""} ${this.timeText(other)}`.trim(),
+                  short: this.timeText(other),
                   icon: MODE_ICONS[other.mode] ?? MODE_ICONS.other,
               }))
             : then
-              ? [{ long: `${this.text("common.then")} ${this.whenText(then.estimated)}` }]
+              ? [{ long: `${this.text("common.then")} ${this.timeText(then, true)}` }]
               : [];
         return html`<ha-card class="line">
             <button class="l-row look-line ${fit}" @click=${(event: Event) => this.showDetails(key, event.currentTarget as HTMLElement)}>
                 ${this.headerIcon(next)}
                 <span class="look-line-main" title=${next.headsign ?? nothing}>${next.headsign ?? ""}</span>
-                <span class="l-count">${this.countdownText(next)}</span>
+                ${this.timeSpan("l-count", this.timeText(next), this.minutesLeft(next) !== null)}
                 ${lineRest([...alerts, ...parts], this.lineFit)}
             </button>
         </ha-card>`;
@@ -1233,23 +1241,74 @@ export class DeparturesCard extends LitElement {
         return `${this.troubleText(trouble)}\n${trouble.ids.join(", ")}`;
     }
 
-    /** How soon a departure leaves: "now", minutes under an hour, otherwise its clock time with its day when not today. */
-    private countdown(departure: ShownDeparture): TemplateResult | string {
-        const minutes = minutesUntil(departure.estimated, Date.now());
-        return minutes === null
-            ? this.when(departure.estimated)
-            : minutes < 1
-              ? this.text("common.now")
-              : html`${minutes}<span class="unit"> ${this.text("common.min")}</span>`;
+    /** The minutes until a departure as the card's times are now shown, or null where that is its clock time. */
+    private minutesLeft(departure: ShownDeparture, later = false): number | null {
+        const display = this.switched ?? this.config?.default_time_display ?? "mixed";
+        return minutesUntil(departure.estimated, Date.now(), CLOCK_FROM_MINUTES[later && display === "mixed" ? "clock" : display]);
     }
 
-    private countdownText(departure: ShownDeparture): string {
-        const minutes = minutesUntil(departure.estimated, Date.now());
-        return minutes === null
-            ? this.whenText(departure.estimated)
-            : minutes < 1
-              ? this.text("common.now")
-              : `${minutes} ${this.text("common.min")}`;
+    /** Minutes as hours and minutes, each with its unit, and without the one that is 0. */
+    private hoursAndMinutes(minutes: number): Array<[number, string]> {
+        const parts: Array<[number, string]> = [
+            [Math.floor(minutes / 60), this.text("common.h")],
+            [minutes % 60, this.text("common.min")],
+        ];
+        return parts.filter(([amount]) => amount > 0);
+    }
+
+    /** The time left in words, "now" under a minute, in lower case when it is `afterThen`. */
+    private leftText(minutes: number, afterThen = false): string {
+        const parts = this.hoursAndMinutes(minutes).map(([amount, unit]) => `${amount} ${unit}`);
+        const now = this.text("common.now");
+        return parts.join(" ") || (afterThen ? now.toLocaleLowerCase(this.language()) : now);
+    }
+
+    /** The next departure's time, large, with the units of the time left small. */
+    private countdown(departure: ShownDeparture, className: string): TemplateResult {
+        const minutes = this.minutesLeft(departure);
+        const time =
+            minutes === null
+                ? this.when(departure.estimated)
+                : minutes < 1
+                  ? this.text("common.now")
+                  : this.hoursAndMinutes(minutes).map(
+                        ([amount, unit], index) => html`${index ? " " : ""}${amount}<span class="unit"> ${unit}</span>`,
+                    );
+        return this.timeSpan(className, time, minutes !== null);
+    }
+
+    /** A later departure's time, on its own row or `afterThen`. */
+    private laterTime(departure: ShownDeparture, className: string, afterThen = false): TemplateResult {
+        const minutes = this.minutesLeft(departure, true);
+        const time = minutes === null ? this.when(departure.estimated) : this.leftText(minutes, afterThen);
+        return this.timeSpan(className, html`${afterThen ? `${this.text("common.then")} ` : ""}${time}`, minutes !== null);
+    }
+
+    /** A next departure's time as text, or a later one's `afterThen`. */
+    private timeText(departure: ShownDeparture, afterThen = false): string {
+        const minutes = this.minutesLeft(departure, afterThen);
+        return minutes === null ? this.whenText(departure.estimated) : this.leftText(minutes, afterThen);
+    }
+
+    /**
+     * A time, which with `tap_to_switch` switches the card's times when tapped. It stays a part of its line's button and
+     * takes the click before it, so everywhere else on the line, and from the keyboard, the popup opens.
+     */
+    private timeSpan(className: string, time: unknown, showsLeft: boolean): TemplateResult {
+        if (!this.config?.tap_to_switch) {
+            return html`<span class=${className}>${time}</span>`;
+        }
+        const switchTimes = (event: Event) => {
+            event.stopPropagation();
+            this.switched = this.switched ? undefined : this.oppositeOf(showsLeft);
+        };
+        return html`<span class="${className} switches" @click=${switchTimes}>${time}</span>`;
+    }
+
+    /** What a tap switches the card's own times to. In `mixed`, which has both, the opposite of the time tapped. */
+    private oppositeOf(showsLeft: boolean): TimeDisplay {
+        const own = this.config?.default_time_display ?? "mixed";
+        return own === "relative" || (own === "mixed" && showsLeft) ? "clock" : "relative";
     }
 
     private whenText(time: string): string {
@@ -1950,6 +2009,43 @@ export class DeparturesCard extends LitElement {
                     text-align: end;
                     font-weight: var(--ha-font-weight-bold, 700);
                     white-space: nowrap;
+                }
+
+                /* A time that switches the card's times takes a tap a little past its text, as it is small on its own. */
+                .switches {
+                    position: relative;
+                }
+
+                .switches::after {
+                    content: "";
+                    position: absolute;
+                    inset: 0 -5px;
+                }
+
+                .row .switches::after {
+                    inset-block: -6px;
+                }
+
+                .c-then.switches {
+                    overflow: visible;
+                }
+
+                /* It answers the pointer in place of its line, whose popup it doesn't open. */
+                @media (hover: hover) {
+                    .switches:hover {
+                        text-decoration: underline;
+                        text-decoration-thickness: 1px;
+                        text-underline-offset: 3px;
+                    }
+
+                    .c-then.switches:hover {
+                        color: var(--primary-text-color);
+                    }
+
+                    :is(.next, .row, .c-row):has(.switches:hover)::before,
+                    .l-row:has(.switches:hover) {
+                        background: none;
+                    }
                 }
 
                 /* The day in front of a time that isn't today: quieter than the time, but there. Its own line height, so the
